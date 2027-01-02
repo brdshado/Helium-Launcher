@@ -2478,6 +2478,7 @@ dependencies = [
  "horizon-client-input",
  "horizon-client-lib",
  "horizon-client-render",
+ "horizon-client-ui",
  "horizon-command",
  "horizon-core",
  "horizon-cosmetics",
@@ -2570,11 +2571,19 @@ name = "horizon-client-gameplay"
 version = "0.1.0"
 dependencies = [
  "glam",
+ "horizon-bench",
  "horizon-client-lib",
+ "horizon-client-render",
  "horizon-core",
+ "horizon-protocol",
+ "horizon-threads",
  "horizon-world",
  "log",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "wgpu",
 ]
 
 [[package]]
@@ -2617,6 +2626,7 @@ dependencies = [
  "horizon-client-perf",
  "horizon-client-render",
  "horizon-client-services",
+ "horizon-client-ui",
  "horizon-command",
  "horizon-core",
  "horizon-game-discovery",
@@ -2706,6 +2716,7 @@ dependencies = [
  "horizon-assets",
  "horizon-client-core",
  "horizon-client-input",
+ "horizon-client-ui",
  "horizon-command",
  "horizon-controllers",
  "horizon-core",
@@ -2774,6 +2785,35 @@ dependencies = [
  "open",
  "serde_json",
  "xxhash-rust",
+]
+
+[[package]]
+name = "horizon-client-ui"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "horizon-assets",
+ "horizon-client-core",
+ "horizon-client-input",
+ "horizon-client-render",
+ "horizon-core",
+ "horizon-hooks",
+ "horizon-mod-package",
+ "horizon-mod-vocab",
+ "horizon-narrator",
+ "horizon-pvp-hud",
+ "horizon-splitscreen",
+ "horizon-system",
+ "horizon-theme",
+ "horizon-threads",
+ "horizon-winit-ios",
+ "png",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wgpu",
+ "winit",
+ "zip",
 ]
 
 [[package]]
@@ -2923,6 +2963,9 @@ dependencies = [
 name = "horizon-gameplay"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
+ "chrono",
+ "glam",
  "horizon-assets",
  "horizon-client-core",
  "horizon-client-lib",
@@ -2935,6 +2978,29 @@ dependencies = [
  "horizon-mod-vocab",
  "horizon-protocol",
  "horizon-threads",
+ "horizon-world",
+ "log",
+ "png",
+ "serde",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
+name = "horizon-gpu-compute"
+version = "0.1.0"
+dependencies = [
+ "ash",
+ "log",
+]
+
+[[package]]
+name = "horizon-gpu-terrain"
+version = "0.1.0"
+dependencies = [
+ "crossbeam-channel",
+ "horizon-core",
+ "horizon-gpu-compute",
  "horizon-world",
  "log",
  "serde_json",
@@ -3515,6 +3581,7 @@ name = "horizon-prepare"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "horizon-core",
  "libc",
  "regex",
  "sha1 0.10.7",
@@ -3546,6 +3613,7 @@ dependencies = [
  "sha1 0.10.7",
  "sha2 0.10.9",
  "socket2 0.5.10",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3582,6 +3650,7 @@ dependencies = [
  "ab_glyph",
  "base64 0.22.1",
  "chrono",
+ "dunce",
  "getrandom 0.3.4",
  "horizon-addresses",
  "horizon-chunk-codec",
@@ -8322,8 +8391,6 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "31.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6db6d9be1e22e62742c9471baaa551f6a24accc60ae49deb1c57e43555072827"
 dependencies = [
  "arrayvec",
  "bit-set",

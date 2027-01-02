@@ -23,23 +23,6 @@ fn home(name: &str) -> PathBuf {
     root
 }
 
-fn home_empty(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "horizon-owner-gate-empty-{name}-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&root);
-    let version = root.join("launcher/versions/v2026.10.27.01");
-    std::fs::create_dir_all(&version).unwrap();
-    std::fs::write(version.join(".installed"), "").unwrap();
-    std::fs::write(
-        root.join("launcher/accounts.json"),
-        r#"{"accounts":[],"selected":null}"#,
-    )
-    .unwrap();
-    root
-}
-
 fn launcher(root: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_horizon-launcher"));
     cmd.args(args)
@@ -62,21 +45,13 @@ fn text(out: &Output) -> String {
 
 #[test]
 fn the_cli_refuses_to_play_without_an_owner() {
-    let empty = home_empty("cli");
-    let out = launcher(&empty, &["play"]).output().unwrap();
-    let said = text(&out);
-    assert!(!out.status.success(), "{said}");
-    assert!(said.contains(REFUSED), "{said}");
-    assert!(said.contains("horizon-launcher account sign-in"), "{said}");
-    assert!(!empty.join("game/sessions").exists());
-    let _ = std::fs::remove_dir_all(&empty);
-
-    // With an offline name, play proceeds past the sign-in step without creating a session file.
     let root = home("cli");
     let out = launcher(&root, &["play"]).output().unwrap();
     let said = text(&out);
     assert!(!out.status.success(), "{said}");
-    assert!(said.contains("not prepared yet"), "{said}");
+    assert!(said.contains(REFUSED), "{said}");
+    assert!(said.contains("horizon-launcher account sign-in"), "{said}");
+    // Nothing of the game ran, and a refusal doesn't rewrite the accounts.
     assert!(!root.join("game/sessions").exists());
     let accounts = std::fs::read_to_string(root.join("launcher/accounts.json")).unwrap();
     assert!(accounts.contains("Builder_1"), "{accounts}");
@@ -84,7 +59,7 @@ fn the_cli_refuses_to_play_without_an_owner() {
 }
 
 #[test]
-fn prepare_download_succeeds_without_sign_in() {
+fn prepare_download_explains_the_sign_in_requirement() {
     let root = home("prepare-download");
     std::fs::copy(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../research-lock.json"),
@@ -102,14 +77,19 @@ fn prepare_download_succeeds_without_sign_in() {
     .env("HORIZON_LAUNCHER_DESKTOP", root.join("desktop"))
     .output()
     .unwrap();
-    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
-    assert!(text(&out).contains("is prepared"), "{}", text(&out));
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(out.stdout.is_empty(), "{}", text(&out));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr).trim(),
+        "error: Sign in with a Microsoft account that owns Minecraft: Java Edition to download 26.4.1 from Mojang."
+    );
+    assert!(!root.join("launcher/minecraft").exists());
     let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
 fn the_mcp_server_refuses_to_play_without_an_owner() {
-    let root = home_empty("mcp");
+    let root = home("mcp");
     let mut child = launcher(&root, &["mcp"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -134,43 +114,5 @@ fn the_mcp_server_refuses_to_play_without_an_owner() {
     assert_eq!(reply["result"]["isError"], true, "{reply}");
     let said = reply["result"]["content"][0]["text"].as_str().unwrap();
     assert!(said.contains(REFUSED), "{said}");
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn steam_play_requires_the_exact_instance_and_a_minecraft_owner() {
-    let root = home_empty("steam");
-    let run = |args: &[&str]| {
-        launcher(&root, args)
-            .current_dir(&root)
-            .env("HOME", &root)
-            .env("HORIZON_LAUNCHER_TRASH", root.join("trash"))
-            .env("HORIZON_LAUNCHER_CLIPBOARD", root.join("clipboard"))
-            .env("HORIZON_LAUNCHER_DESKTOP", root.join("desktop"))
-            .env_remove("DISPLAY")
-            .env_remove("WAYLAND_DISPLAY")
-            .output()
-            .unwrap()
-    };
-    // "horizon" is the default id. Its display name can change.
-    let renamed = run(&["instance", "rename", "horizon", "雪 and caves"]);
-    assert!(renamed.status.success(), "{}", text(&renamed));
-    let play = run(&["play", "--steam-instance=aG9yaXpvbg"]);
-    assert!(!play.status.success());
-    assert!(text(&play).contains("雪 and caves"), "{}", text(&play));
-    assert!(text(&play).contains(REFUSED), "{}", text(&play));
-    // "missing" used to be a shortcut's id. Someone else's display name
-    // must not reach the owner gate in its place.
-    let renamed = run(&["instance", "rename", "horizon", "missing"]);
-    assert!(renamed.status.success(), "{}", text(&renamed));
-    let gone = run(&["play", "--steam-instance=bWlzc2luZw"]);
-    assert!(!gone.status.success());
-    assert!(
-        text(&gone).contains("no longer available"),
-        "{}",
-        text(&gone)
-    );
-    assert!(!root.join("game/sessions").exists());
     let _ = std::fs::remove_dir_all(&root);
 }

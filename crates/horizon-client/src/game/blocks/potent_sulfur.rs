@@ -109,7 +109,7 @@ fn apply_nausea_effect_to_mob(mob: &mut Mob) {
 impl Game<'_> {
     /// The `potent_sulfur_state` of the block at `pos`, with its block state.
     fn potent_sulfur_state(&self, pos: Pos) -> Option<(BlockStateId, Geyser)> {
-        let state = self.world.block(pos.0, pos.1, pos.2);
+        let state = self.trial_block(pos);
         let value = self
             .pack
             .assets
@@ -353,7 +353,7 @@ impl Game<'_> {
         } else {
             "dormant"
         };
-        let registry = self.pack.assets.registry;
+        let registry = &self.pack.assets.registry;
         let Some(mut next) = registry.state(state).cloned() else {
             return Ok(());
         };

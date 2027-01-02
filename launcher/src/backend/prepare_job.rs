@@ -69,6 +69,20 @@ impl Preparation {
         })
     }
 
+    /// Like `start`, but the picker still owns the unpublished version.
+    pub(crate) fn pending(tag: String, minecraft: PathBuf, tx: mpsc::Sender<Msg>) -> Self {
+        Self::spawn(tag, tx, move |tag, log, stop| {
+            run(
+                tag,
+                &minecraft,
+                MinecraftFrom::Install,
+                log,
+                Some(&mut |_, line| log(line)),
+                &Stop::Pending(stop.downloads()),
+            )
+        })
+    }
+
     fn spawn(
         tag: String,
         tx: mpsc::Sender<Msg>,
@@ -140,13 +154,14 @@ pub fn cancelled() -> String {
 
 pub(super) enum Stop<'a> {
     Window(&'a AtomicBool),
+    Pending(&'a AtomicBool),
     Terminal(Cell<Option<i32>>, AtomicBool),
 }
 
 impl Stop<'_> {
     pub(super) fn downloads(&self) -> &AtomicBool {
         match self {
-            Self::Window(flag) => flag,
+            Self::Window(flag) | Self::Pending(flag) => flag,
             Self::Terminal(_, flag) => flag,
         }
     }
@@ -155,9 +170,17 @@ impl Stop<'_> {
         self.downloads().load(Ordering::Acquire)
     }
 
+    pub(super) fn pause(&self) -> Result<(), String> {
+        std::thread::sleep(POLL);
+        if self.requested() {
+            return Err(cancelled());
+        }
+        Ok(())
+    }
+
     fn interrupt_code(&self) -> Option<i32> {
         match self {
-            Self::Window(_) => None,
+            Self::Window(_) | Self::Pending(_) => None,
             Self::Terminal(signal, _) => signal.get().map(|number| 128 + number),
         }
     }
@@ -194,27 +217,101 @@ fn run(
     output: Option<&mut Lines<'_>>,
     stop: &Stop<'_>,
 ) -> Result<ExitStatus, String> {
-    #[cfg(feature = "offline")]
-    if let Some(hit) = crate::probe::find_local_install(
-        Some(minecraft),
-        &super::game_version(tag),
-        None,
-        stop.downloads(),
-    ) {
-        log(format!(
-            "Using verified local Minecraft {} install at {}",
-            super::game_version(tag),
-            hit.base.display()
-        ));
-        let (cmd, minecraft) = super::preparer(tag, &hit.base, from, log, stop)?;
+    #[cfg(target_os = "android")]
+    {
+        let _ = (tag, minecraft, from);
+        let mut lines = output;
+        let ended = execute(
+            crate::android::setup()?,
+            Some(
+                &mut |stderr, line| match (&mut lines, crate::android::said(&line)) {
+                    (Some(lines), Some(line)) => lines(stderr, line),
+                    (None, Some(line)) => log(line),
+                    (_, None) => {}
+                },
+            ),
+            stop,
+        );
+        crate::android::setup_ended();
+        ended
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        #[cfg(feature = "offline")]
+        if let Some(hit) = crate::probe::find_local_install(
+            Some(minecraft),
+            &super::game_version(tag),
+            None,
+            stop.downloads(),
+        ) {
+            log(format!(
+                "Using verified local Minecraft {} install at {}",
+                super::game_version(tag),
+                hit.base.display()
+            ));
+            let (cmd, minecraft, sounds) = super::preparer(tag, &hit.base, from, log, stop)?;
+            if stop.requested() {
+                return Err(cancelled());
+            }
+            let stdout = |line: String| println!("{line}");
+            let sound_log = if output.is_some() { log } else { &stdout };
+            super::sounds(tag, &minecraft, sounds, sound_log, stop);
+            if stop.requested() {
+                return Err(cancelled());
+            }
+            super::set_prepare_step(super::PrepareStep::Prepare);
+            let (cmd, mut runtime) = super::prepare_command(cmd)?;
+            if let Some(warning) = runtime.warning.take() {
+                log(warning);
+            }
+            return execute(cmd, output, stop);
+        }
+        #[cfg(feature = "bundle")]
+        {
+            let version = super::game_version(tag);
+            let res_dir = super::resources(tag);
+            let base = crate::bundle::bundle_base();
+            match crate::bundle::fetch_and_unpack(&base, &version, &res_dir, stop.downloads(), log) {
+                Ok(()) => {
+                    log("Prebuilt resource bundle unpacked; skipping jar pipeline".into());
+                    return Ok(ExitStatus::default());
+                }
+                Err(e) => {
+                    log(format!(
+                        "Prebuilt bundle unavailable ({e}); falling back to Mojang"
+                    ));
+                }
+            }
+        }
+        use horizon_platform::mod_package::locks::{locked, LockMode};
+        let (cmd, minecraft, sounds) = super::preparer(tag, minecraft, from, log, stop)?;
         if stop.requested() {
             return Err(cancelled());
         }
-        if output.is_some() {
-            super::sounds(tag, &minecraft, log, stop);
-        } else {
-            super::sounds(tag, &minecraft, &|line| println!("{line}"), stop);
-        }
+        // An older child takes the preparer's lock itself. Serialize the whole
+        // launcher job separately, including the time on either side of it.
+        let version = super::version_dir(tag);
+        let local = version.join(".local");
+        let lock = local.join(".launcher-prepare.lock");
+        let job = std::fs::create_dir_all(&local)
+            .and_then(|_| {
+                std::fs::File::options()
+                    .write(true)
+                    .create(true)
+                    .truncate(false)
+                    .open(&lock)
+            })
+            .map_err(|e| format!("{}: {e}", lock.display()))?;
+        // Unlocked when done: a process the launcher starts meanwhile must not keep the job.
+        let _job =
+            locked(job, LockMode::Exclusive).map_err(|e| format!("{}: {e}", lock.display()))?;
+        let resources = super::resources_at(&version);
+        let say = |line: &str| log(line.to_string());
+        let id = getrandom::u64().map_err(|e| e.to_string())?;
+        super::prepare::before_prepare(&resources, id, &say)?;
+        let stdout = |line: String| println!("{line}");
+        let sound_log = if output.is_some() { log } else { &stdout };
+        super::sounds(tag, &minecraft, sounds, sound_log, stop);
         if stop.requested() {
             return Err(cancelled());
         }
@@ -223,43 +320,12 @@ fn run(
         if let Some(warning) = runtime.warning.take() {
             log(warning);
         }
-        return execute(cmd, output, stop);
-    }
-    #[cfg(feature = "bundle")]
-    {
-        let version = super::game_version(tag);
-        let res_dir = super::resources(tag);
-        let base = crate::bundle::bundle_base();
-        match crate::bundle::fetch_and_unpack(&base, &version, &res_dir, stop.downloads(), log) {
-            Ok(()) => {
-                log("Prebuilt resource bundle unpacked; skipping jar pipeline".into());
-                return Ok(ExitStatus::default());
-            }
-            Err(e) => {
-                log(format!(
-                    "Prebuilt bundle unavailable ({e}); falling back to Mojang"
-                ));
-            }
+        let status = execute(cmd, output, stop)?;
+        if status.success() {
+            super::prepare::after_prepare(&resources, id, &say)?;
         }
+        Ok(status)
     }
-    let (cmd, minecraft) = super::preparer(tag, minecraft, from, log, stop)?;
-    if stop.requested() {
-        return Err(cancelled());
-    }
-    if output.is_some() {
-        super::sounds(tag, &minecraft, log, stop);
-    } else {
-        super::sounds(tag, &minecraft, &|line| println!("{line}"), stop);
-    }
-    if stop.requested() {
-        return Err(cancelled());
-    }
-    super::set_prepare_step(super::PrepareStep::Prepare);
-    let (cmd, mut runtime) = super::prepare_command(cmd)?;
-    if let Some(warning) = runtime.warning.take() {
-        log(warning);
-    }
-    execute(cmd, output, stop)
 }
 
 // A source-matched release still uses the launcher's linked preparer, not an

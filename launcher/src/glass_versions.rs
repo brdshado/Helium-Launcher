@@ -7,6 +7,7 @@
 //! install progress and errors, the confirmation before a removal.
 
 use super::*;
+use crate::a11y::A11yName;
 use crate::glass_home_tabs::PatchNotes;
 use crate::glass_ui::{self as ui, Tone};
 use horizon_theme::glass::{ink, radius};
@@ -388,7 +389,7 @@ impl Launcher {
         let page_title = ui::page_head(
             tr("Versions"),
             tr(
-                "Helium's Nightly builds, newest first. Your worlds live in the game \
+                "Horizon's Nightly builds, newest first. Your worlds live in the game \
                 folder, so removing a version never touches them.",
             ),
         )
@@ -513,16 +514,17 @@ impl Launcher {
                 return page.child(state_card(tr("Loading versions…").into(), false, cx))
             }
             Load::Failed(e) => {
-                // A lost connection in plain words; anything else after what failed.
-                let said = match e.starts_with("No connection") {
-                    true => download_error(e),
-                    false => trf("Couldn't load Helium's versions. {error}", &[("error", e)]),
-                };
+                let said = list_error(e, |why| {
+                    trf(
+                        "Couldn't load Horizon's versions. {error}",
+                        &[("error", why)],
+                    )
+                });
                 return page.child(state_card(said, true, cx));
             }
             Load::Ready(r) if r.is_empty() => {
                 return page.child(state_card(
-                    tr("Helium's version list came back empty.").into(),
+                    tr("Horizon's version list came back empty.").into(),
                     true,
                     cx,
                 ));
@@ -575,6 +577,12 @@ impl Launcher {
                             })),
                         &t,
                     );
+                    let toggle = crate::a11y::disclosure(
+                        SharedString::from(format!("minecraft-{minecraft}")),
+                        toggle,
+                        open,
+                    )
+                    .a11y_name(trf("Minecraft {version}", &[("version", minecraft)]));
                     // The head on the panel; opened, the warning banner (for outdated versions)
                     // and every build of this Minecraft version in a darker fold below it.
                     crate::glass::plate(radius::MODAL)

@@ -427,13 +427,12 @@ impl Game<'_> {
         }
     }
 
-    pub(super) fn account_switcher_key(&mut self, event: &KeyEvent) {
-        if event.state != ElementState::Pressed {
-            return;
-        }
-        let PhysicalKey::Code(key) = event.physical_key else {
-            return;
-        };
+    pub(super) fn account_switcher_key_code(
+        &mut self,
+        key: KeyCode,
+        shortcut: Option<crate::game::EditShortcut>,
+        text: Option<&str>,
+    ) {
         if key == KeyCode::Escape {
             self.close_account_switcher();
             return;
@@ -445,7 +444,6 @@ impl Game<'_> {
             }
             return;
         }
-        let shortcut = self.edit_shortcut(event);
         let ctrl = self.has_control_down_with_quirk();
         let shift = self.has_shift_down();
         let types_text = self.types_text();
@@ -456,7 +454,7 @@ impl Game<'_> {
             self.account_ui.input.shortcut(shortcut, &mut self.clipboard);
         } else if !self.account_ui.input.key(key, ctrl, shift)
             && types_text
-            && let Some(text) = event.text.as_deref()
+            && let Some(text) = text
         {
             self.account_switcher_type(text);
         }

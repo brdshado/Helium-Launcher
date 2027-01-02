@@ -5,7 +5,7 @@ use super::*;
 use horizon_world::{
     entity_fluid::{
         CurrentTarget, EntityFluidInteraction, FluidInteractionWorld, FluidMembership,
-        FluidSections, FluidTagId,
+        FluidSections, FluidTagId, ModFluidImmersion,
     },
     entity_fluid_tick::{self, EntityFluidTickWorld},
     fluid::{FluidHeightWorld, FluidKind, FluidState, FluidStateTable},
@@ -23,8 +23,6 @@ pub const LAVA: FluidTagId = FluidTagId(1);
 /// Per-state fluid facts the player's immersion and fall-reset rays read.
 pub struct FluidResources {
     states: FluidStateTable,
-    /// `LavaCauldronBlock` is a block contact, not a fluid state.
-    pub(crate) lava_cauldron: Option<BlockStateId>,
     /// `isFaceSturdy(FULL)` per `Direction` (bit = ordinal).
     sturdy: Vec<u8>,
     /// `#minecraft:blocks_fluid_flow` membership.
@@ -39,7 +37,7 @@ pub struct FluidResources {
 }
 impl FluidResources {
     pub fn new(assets: &Assets, facts: &crate::blocks::BlockFacts) -> Result<Self> {
-        Self::from_registry(assets.registry, facts, &assets.blocks_fluid_flow)
+        Self::from_registry(&assets.registry, facts, &assets.blocks_fluid_flow)
     }
     /// Build fluid queries from the same registry, block facts and flow tag as the scene.
     pub fn from_registry(
@@ -49,7 +47,6 @@ impl FluidResources {
     ) -> Result<Self> {
         Ok(Self {
             states: FluidStateTable::new(registry)?,
-            lava_cauldron: registry.default_state("minecraft:lava_cauldron"),
             sturdy: facts.states.iter().map(|s| s.sturdy_full).collect(),
             blocks_flow: facts
                 .states
@@ -161,6 +158,14 @@ impl PlayerMotion {
     pub fn is_in_lava(&self) -> bool {
         !self.fluids.first_tick && self.fluids.interaction.is_in_fluid(&FluidTags, LAVA)
     }
+    /// The mod fluid that acts on the player: the player moves in it as in water.
+    pub fn mod_fluid(&self) -> Option<ModFluidImmersion> {
+        self.fluids.interaction.mod_fluid()
+    }
+    /// Whether the player is in water or a mod fluid that puts out fire.
+    pub fn in_extinguishing_fluid(&self) -> bool {
+        self.fluids.was_touching_water || self.mod_fluid().is_some_and(|m| m.rules.can_extinguish)
+    }
 }
 /// `BubbleColumnBlock.entityInside` for an entity that is not the player (a mob,
 /// a dropped item, an ender pearl): the bubble columns its box touches push it
@@ -171,7 +176,7 @@ pub fn bubble_column_push(
     world: &World,
     registry: &horizon_world::registry::BlockRegistry,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     bounds: Aabb,
     velocity: &mut Vec3,
 ) -> bool {
@@ -184,7 +189,7 @@ pub fn bubble_column_push_over(
     world: &World,
     registry: &horizon_world::registry::BlockRegistry,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     bounds: Aabb,
     velocity: &mut Vec3,
     mut surface: impl FnMut(BlockPos),
@@ -205,7 +210,7 @@ pub fn bubble_column_surfaces(
     world: &World,
     registry: &horizon_world::registry::BlockRegistry,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     bounds: Aabb,
 ) -> Vec<BlockPos> {
     let drag = |state| column_drags(registry, state);
@@ -222,7 +227,7 @@ fn bubble_columns_touching(
     world: &World,
     drag: &dyn Fn(BlockStateId) -> bool,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     bounds: Aabb,
     mut each: impl FnMut(BlockPos, BubbleColumn),
 ) {
@@ -292,7 +297,7 @@ pub fn bubble_column_at(
     world: &World,
     registry: &horizon_world::registry::BlockRegistry,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     pos: BlockPos,
 ) -> Option<BubbleColumn> {
     column_at(
@@ -309,7 +314,7 @@ pub fn bubble_column_at_fluids(
     world: &World,
     fluids: &FluidResources,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     pos: BlockPos,
 ) -> Option<BubbleColumn> {
     column_at(
@@ -331,7 +336,7 @@ fn column_at(
     world: &World,
     drag: &dyn Fn(BlockStateId) -> bool,
     facts: &crate::blocks::BlockFacts,
-    collision: &horizon_world::block_collision::BlockCollisionRegistry<'_>,
+    collision: &horizon_world::block_collision::BlockCollisionRegistry,
     pos: BlockPos,
 ) -> Option<BubbleColumn> {
     let state = world.block(pos.x, pos.y, pos.z);
@@ -409,7 +414,7 @@ impl MotionWorld<'_, '_, '_> {
         }
         for cz in (low.z >> 4)..=(high.z >> 4) {
             for cx in (low.x >> 4)..=(high.x >> 4) {
-                let Some(chunk) = self.scene.chunks.get(&(cx, cz)) else {
+                let Some(chunk) = self.scene.visible_chunk(cx, cz) else {
                     return false;
                 };
                 let z_lo = low.z.max(cz << 4);
@@ -433,7 +438,8 @@ impl MotionWorld<'_, '_, '_> {
     }
 
     fn can_swim_in(&self, fluid: FluidKind) -> bool {
-        let mut allowed = is_tagged(fluid, WATER);
+        let mut allowed =
+            is_tagged(fluid, WATER) || fluid.entity_rules().is_some_and(|r| r.can_swim);
         native_can_swim_in_fluid(
             self.loop_context,
             self.player.entity_id as u32,
@@ -445,10 +451,19 @@ impl MotionWorld<'_, '_, '_> {
         allowed
     }
 
+    /// Whether only water can be swum in here: no hook says otherwise, nor does a mod fluid the
+    /// player touches.
+    fn swims_in_water_only(&self) -> bool {
+        let trackers = self.player.fluids.interaction.trackers();
+        trackers.is_empty()
+            || !crate::native_client_hooks::can_swim_in_fluid_listened()
+                && !trackers.iter().any(|t| t.fluid.entity_rules().is_some())
+    }
+
     pub(super) fn touching_swimmable_fluid(&self) -> bool {
         let fluids = &self.player.fluids;
         let trackers = fluids.interaction.trackers();
-        if trackers.is_empty() || !crate::native_client_hooks::can_swim_in_fluid_listened() {
+        if self.swims_in_water_only() {
             return fluids.was_touching_water;
         }
         trackers.iter().any(|tracker| {
@@ -478,7 +493,7 @@ impl MotionWorld<'_, '_, '_> {
 
     fn sample_swimmable_eyes(&self, starting: bool) -> Option<bool> {
         let trackers = self.player.fluids.interaction.trackers();
-        if trackers.is_empty() || !crate::native_client_hooks::can_swim_in_fluid_listened() {
+        if self.swims_in_water_only() {
             return None;
         }
         let feet = starting.then(|| self.feet_fluid());
@@ -613,7 +628,7 @@ impl FluidInteractionWorld for MotionWorld<'_, '_, '_> {
         )))
     }
     fn loaded_chunk(&mut self, x: i32, z: i32) -> Result<Option<()>> {
-        Ok(self.scene.chunks.contains_key(&(x, z)).then_some(()))
+        Ok(self.scene.visible_chunk(x, z).map(|_| ()))
     }
     fn chunk_sections(&mut self, _: ()) -> Result<FluidSections<'_>> {
         // Resident sections keep no fluid count: scanning the box finds no
@@ -658,7 +673,7 @@ impl FluidInteractionWorld for MotionWorld<'_, '_, '_> {
                     0.0023333333333333335
                 }
             }
-            _ => 0.0,
+            fluid => fluid.mod_flow_scale(),
         })
     }
 }
@@ -866,10 +881,7 @@ impl FluidHeightWorld for FluidClip<'_> {
 
     fn fluid(&mut self, position: [i32; 3]) -> io::Result<FluidState> {
         if !(self.world.bottom_y()..self.world.top_y()).contains(&position[1])
-            || !self
-                .world
-                .chunks
-                .contains_key(&(position[0] >> 4, position[2] >> 4))
+            || !self.world.loaded(position[0], position[2])
         {
             return Ok(FluidState::EMPTY);
         }

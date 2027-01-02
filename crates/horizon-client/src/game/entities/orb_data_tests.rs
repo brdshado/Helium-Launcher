@@ -169,7 +169,7 @@ fn the_merge_keeps_the_live_orb_and_its_portal_process() {
             time: 5,
             inside: true,
         };
-        game.portals.entities.insert(
+        game.portals.level.entities.insert(
             id,
             PortalState {
                 cooldown: 300,
@@ -183,7 +183,7 @@ fn the_merge_keeps_the_live_orb_and_its_portal_process() {
             )
             .0
         );
-        let state = game.portals.entities.get(&id).unwrap();
+        let state = game.portals.level.entities.get(&id).unwrap();
         let kept = state.process.map(|p| (p.entry, p.time, p.inside));
         assert_eq!(
             (state.cooldown, kept),
@@ -195,7 +195,7 @@ fn the_merge_keeps_the_live_orb_and_its_portal_process() {
             "{Pos:[8.5d,100d,8.5d],Value:1s,Age:0s,Health:5s,Count:1}",
             2,
         );
-        assert!(!game.portals.entities.contains_key(&other));
+        assert!(!game.portals.level.entities.contains_key(&other));
         assert!(
             run(
                 game,
@@ -203,7 +203,7 @@ fn the_merge_keeps_the_live_orb_and_its_portal_process() {
             )
             .0
         );
-        let state = game.portals.entities.get(&other).unwrap();
+        let state = game.portals.level.entities.get(&other).unwrap();
         assert_eq!((state.cooldown, state.process.is_none()), (120, true));
         assert_eq!(game.orbs.len(), 2);
     });
@@ -422,5 +422,105 @@ fn a_remote_orb_keeps_the_spawn_rotation() {
             [90.0, 0.0, 0.0],
         );
         assert_eq!(game.orbs.last().expect("an orb").rotation, [90.0, 0.0]);
+    });
+}
+
+/// `ExperienceOrb.hurtServer` from `/damage`: the hit comes off the health, and an orb at 0 or
+/// below leaves the level with its scores. An `Invulnerable` one refuses what does not bypass it.
+/// (`tools/command_exec_groups/orb_command_damage.py` measures the same on vanilla.)
+#[test]
+#[ignore = "daily"]
+fn a_damage_command_wears_an_orb_down() {
+    game(|game| {
+        let id = load(game, "{Pos:[4.5d,100d,4.5d],Value:3s,Health:5s}", 1);
+        assert!(run(game, "scoreboard objectives add hurt dummy").0);
+        assert!(run(game, &format!("scoreboard players set {ORB} hurt 7")).0);
+        let said = |amount: &str| Some(format!("Applied {amount} damage to Experience Orb"));
+        assert_eq!(run(game, &format!("damage {ORB} 1.5")), (true, said("1.5")));
+        assert_eq!(orb(game, id).health, 3);
+        assert_eq!(run(game, &format!("damage {ORB} 3")), (true, said("3.0")));
+        assert!(game.orbs.is_empty());
+        assert!(!run(game, &format!("scoreboard players get {ORB} hurt")).0);
+
+        let id = load(
+            game,
+            "{Pos:[4.5d,100d,4.5d],Value:3s,Health:5s,Invulnerable:1b}",
+            1,
+        );
+        assert!(!run(game, &format!("damage {ORB} 5")).0);
+        assert_eq!(orb(game, id).health, 5);
+        assert!(run(game, &format!("damage {ORB} 1 minecraft:out_of_world")).0);
+        assert_eq!(orb(game, id).health, 4);
+    });
+}
+
+/// What a mod hears of each dismount: the rider, the vehicle, its kind, and whether
+/// the vehicle can still be found.
+type Dismounts = Arc<std::sync::Mutex<Vec<(u32, u32, String, bool)>>>;
+
+struct HearDismounts(Dismounts);
+#[mod_api::__subscriptions]
+impl mod_api::Hooks for HearDismounts {
+    fn entity_mount(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::EntityMountEvent<'_>,
+    ) -> mod_api::Flow {
+        if !event.mounting {
+            let found = host.entity(event.vehicle).is_some();
+            self.0.lock().unwrap().push((
+                event.entity,
+                event.vehicle,
+                event.vehicle_kind.into(),
+                found,
+            ));
+        }
+        mod_api::Flow::Continue
+    }
+}
+
+/// `Entity.setRemoved` of an orb that `/damage` destroys: a mod hears that its riders got off an
+/// experience orb, which is already gone for lookups.
+#[test]
+#[ignore = "daily"]
+fn riders_of_a_destroyed_orb_leave_an_experience_orb() {
+    let heard = Dismounts::default();
+    let mods: mod_api::Mods = vec![mod_api::ModEntry::new(
+        "hear_dismounts",
+        Box::new(HearDismounts(heard.clone())),
+    )]
+    .into();
+    mod_platform::testing::with_mods(mods, || {
+        for rider in ["minecraft:pig", "minecraft:armor_stand"] {
+            game(|game| {
+                game.options.dedicated = Some(Vec::new());
+                let orb = load(game, "{Pos:[4.5d,100d,4.5d],Value:3s,Health:5s}", 1);
+                assert!(
+                    run(
+                        game,
+                        &format!("summon {rider} 4.5 100 4.5 {{Tags:[\"up\"],NoGravity:1b}}")
+                    )
+                    .0
+                );
+                let up = "@e[tag=up,limit=1]";
+                assert!(run(game, &format!("ride {up} mount {ORB}")).0);
+                let id = match rider {
+                    "minecraft:pig" => game.mobs.iter().next().unwrap().id,
+                    _ => game.armor_stands.iter().next().unwrap().id,
+                };
+                assert!(run(game, &format!("damage {ORB} 5")).0);
+                assert!(game.orbs.is_empty());
+                let vehicle = match rider {
+                    "minecraft:pig" => game.mobs.iter().next().unwrap().extra.mount,
+                    _ => game.armor_stands.iter().next().unwrap().vehicle,
+                };
+                assert_eq!(vehicle, None, "{rider}");
+                assert_eq!(
+                    std::mem::take(&mut *heard.lock().unwrap()),
+                    [(id, orb, "minecraft:experience_orb".to_owned(), false)],
+                    "{rider}"
+                );
+            });
+        }
     });
 }

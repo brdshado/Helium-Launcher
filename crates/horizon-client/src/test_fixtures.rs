@@ -21,11 +21,40 @@ pub(crate) struct Vanilla {
     pub assets: Assets,
     pub render: RenderAssets,
     pub facts: BlockFacts,
-    pub collision: Arc<BlockCollisionRegistry<'static>>,
+    pub collision: Arc<BlockCollisionRegistry>,
     pub motion: MotionResources,
     /// The blocks' suffocation predicates over `collision` and the vanilla
     /// `#minecraft:causes_suffocation`.
-    pub suffocation: SuffocationRegistry<'static>,
+    pub suffocation: SuffocationRegistry,
+}
+
+impl Vanilla {
+    /// The data prepared at `root`; `None` when it holds none.
+    pub(crate) fn load(root: PathBuf) -> Option<Self> {
+        if !root.join("movement-properties.nbt").exists() {
+            return None;
+        }
+        let assets = Assets::load(&root).unwrap();
+        let render = assets
+            .reload(&horizon_assets::resource_source::ResourceRoot::directory(
+                root.clone(),
+            ))
+            .unwrap();
+        let facts = BlockFacts::load(&root, &assets.registry).unwrap();
+        let collision = Arc::new(crate::collisions::load(&root, &assets.registry).unwrap());
+        let motion = MotionResources::load(&root, &assets).unwrap();
+        let suffocation =
+            crate::mobs::suffocation::bind(collision.clone(), &motion.causes_suffocation).unwrap();
+        Some(Self {
+            root,
+            facts,
+            assets,
+            render,
+            collision,
+            motion,
+            suffocation,
+        })
+    }
 }
 
 /// The prepared vanilla data at `HORIZON_TEST_RESOURCES`, or the checkout's
@@ -41,30 +70,7 @@ pub(crate) fn vanilla() -> Option<&'static Vanilla> {
                         .join("../../.local/horizon-client")
                         .join(horizon_core::VANILLA_VERSION)
                 });
-            if !root.join("movement-properties.nbt").exists() {
-                return None;
-            }
-            let assets = Assets::load(&root).unwrap();
-            let render = assets
-                .reload(&horizon_assets::resource_source::ResourceRoot::directory(
-                    root.clone(),
-                ))
-                .unwrap();
-            let facts = BlockFacts::load(&root, assets.registry).unwrap();
-            let collision = Arc::new(crate::collisions::load(&root, assets.registry).unwrap());
-            let motion = MotionResources::load(&root, &assets).unwrap();
-            let suffocation =
-                crate::mobs::suffocation::bind(collision.clone(), &motion.causes_suffocation)
-                    .unwrap();
-            Some(Vanilla {
-                root,
-                facts,
-                assets,
-                render,
-                collision,
-                motion,
-                suffocation,
-            })
+            Vanilla::load(root)
         })
         .as_ref();
     if resources.is_none() {

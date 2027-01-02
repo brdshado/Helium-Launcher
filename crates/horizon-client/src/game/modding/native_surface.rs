@@ -78,6 +78,7 @@ mod tests {
             join: Default::default(),
             section_order: 0,
             health: 5,
+            destroyed: false,
             fire_ticks: 0,
             id: 8,
             stack: horizon_client::items::ItemStack {
@@ -109,6 +110,7 @@ mod tests {
                 horizon_core::random::LegacyRandom::new(0),
             ),
             size_answer: None,
+            last_move: None,
         };
         let step = item.tick_move(
             &game.world,
@@ -223,7 +225,7 @@ mod tests {
                 stand.tick_settle(StandMedium::Air, step);
                 stand.velocity.x
             };
-            let registry = game.pack.assets.registry;
+            let registry = &game.pack.assets.registry.clone();
             for (block, player_friction, stand_x, item_friction) in [
                 // No part: the block's own value, for every entity.
                 ("minecraft:stone", 0.6, 0.10920001, 0.6),

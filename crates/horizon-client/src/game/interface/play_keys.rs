@@ -56,6 +56,11 @@ impl Game<'_> {
         // `CreativeModeInventoryScreen.keyPressed` clears `ignoreTextInput` on
         // every key, before it decides anything.
         self.creative_ignore_text = false;
+        // Vanilla's screen is the loading screen here, so the key is that
+        // screen's: no mapping clicks, and it does not close on Escape.
+        if self.loading_screen_up() && key != KeyCode::F11 {
+            return Ok(false);
+        }
         if self.sleeping.is_some()
             && self.screen == Screen::Playing
             && !matches!(
@@ -98,6 +103,18 @@ impl Game<'_> {
         {
             return Ok(false);
         }
+        if self.screen == Screen::TouchEditor {
+            let token = if raw == KeyCode::Escape {
+                Some(horizon_client_ui::touch::UNASSIGNED)
+            } else {
+                horizon_client::keybinds::key_name(raw)
+            };
+            if let Some(token) = token
+                && self.touch_editor_capture(token)
+            {
+                return Ok(false);
+            }
+        }
         if key == KeyCode::Escape && self.mod_browser_back() {
             return Ok(false);
         }
@@ -117,6 +134,7 @@ impl Game<'_> {
                     self.set_screen(Screen::Paused);
                     self.pause_menu = true;
                     self.capture(false);
+                    self.cancel_use_for_pause();
                 }
                 Screen::Paused | Screen::Inventory | Screen::Creative => {
                     // RecipeBookComponent.keyPressed: a narrow window's open
@@ -158,6 +176,7 @@ impl Game<'_> {
                 Screen::HudEditor => self.close_hud_editor(),
                 Screen::HeliumMods => self.close_helium_mods(),
                 Screen::AccountSwitcher => self.close_account_switcher(),
+                Screen::TouchEditor => self.close_touch_editor(),
             },
             // `checkHotbarKeyPressed`: the keys the controls bind to the off
             // hand and the hotbar slots, so a rebound key swaps instead of
@@ -399,8 +418,8 @@ impl Game<'_> {
     }
 
     /// Handle a hotbar number key (`0..9`) while playing. Physical/gamepad presses queue into
-    /// `physical_hotbar_presses` (ascending `0..9`, once per key per tick), while a mod's
-    /// `ClientHost::click_mapping` (`mod_hotbar_click`) queues into `hotbar_presses` (FIFO,
+    /// the physical queue (ascending `0..9`, once per key per tick), while a mod's
+    /// `ClientHost::click_mapping` queues mod presses (FIFO,
     /// 64/drain, 1,024 max).
     fn press_hotbar_slot(&mut self, slot: usize) {
         // Minecraft.handleKeybinds: a spectator's number keys drive
@@ -412,16 +431,8 @@ impl Game<'_> {
             self.spectator_hotbar_key(slot as i32);
         } else if self.creative && (load || self.mapped_key_down("key.saveToolbarActivator")) {
             self.hotbar_load_or_save(slot, load);
-        } else if self.mod_hotbar_click {
-            self.hotbar_presses.push((self.hotbar_seq, slot));
-            self.hotbar_seq += 1;
         } else {
-            let before = self.physical_hotbar_presses.count(slot);
-            self.physical_hotbar_presses.push(slot);
-            if self.physical_hotbar_presses.count(slot) > before {
-                self.physical_hotbar_stamps[slot].push_back(self.hotbar_seq);
-                self.hotbar_seq += 1;
-            }
+            self.hand_input.hotbar.press(slot);
         }
     }
     /// handlePlayerAction SWAP_ITEM_WITH_OFFHAND for the window's own player

@@ -69,6 +69,8 @@ pub const HORIZON_GITHUB_REPO: &str = "horizon-rust/horizon";
 /// Helium's license and issue tracker, offered by the official build's Mods screen.
 pub const LICENSE: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/LICENSE";
 pub const ISSUES: &str = "https://github.com/brdshado/Helium-Launcher/issues";
+/// The guided bug-report form used by the game's Report Bugs and Mods buttons.
+pub const BUG_REPORT_FORM: &str = "https://github.com/brdshado/Helium-Launcher/issues";
 /// The launcher's README, linked from its settings.
 pub const LAUNCHER_README: &str = "https://github.com/brdshado/Helium-Launcher/blob/main/README.md";
 
@@ -136,6 +138,14 @@ pub const LAUNCHER_ABOUT: &str = "https://github.com/brdshado/Helium-Launcher";
 
 /// Cargo's canonical source identity for the crates.io registry.
 pub const CARGO_CRATES_IO_SOURCE: &str = "registry+https://github.com/rust-lang/crates.io-index";
+
+/// What cargo downloads a native mod's build from: the crates, and the repositories of patched ones.
+pub const CARGO_HOSTS: &[&str] = &[
+    "index.crates.io",
+    "static.crates.io",
+    "crates.io",
+    "github.com",
+];
 
 /// Where Horizon's signed lists and the files they pin are fetched from, tried in order: URL
 /// templates with `{tag}` and `{file}` (`horizon_release_sign::dist::fill`). The lists name their

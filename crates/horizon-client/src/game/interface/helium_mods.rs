@@ -2607,11 +2607,12 @@ impl Game<'_> {
         }
     }
 
-    pub(super) fn helium_mods_key(&mut self, event: &winit::event::KeyEvent) {
-        let winit::keyboard::PhysicalKey::Code(key) = event.physical_key else {
-            return;
-        };
-        let shortcut = self.edit_shortcut(event);
+    pub(super) fn helium_mods_key_code(
+        &mut self,
+        key: winit::keyboard::KeyCode,
+        shortcut: Option<crate::game::EditShortcut>,
+        text: Option<&str>,
+    ) {
         let ctrl = self.has_control_down_with_quirk();
         let shift = self.has_shift_down();
         let hitboxes_on = self.debug_entries.enabled(
@@ -2641,7 +2642,7 @@ impl Game<'_> {
                 &mut host,
                 DeckKey {
                     key,
-                    text: event.text.as_deref(),
+                    text,
                     ctrl,
                     shift,
                     shortcut,

@@ -322,7 +322,7 @@ impl MotionWorld<'_, '_, '_> {
         crate::block_contact::fall(
             &mut crate::health::DamageLevel::of(
                 &mut *self.scene,
-                self.assets.registry,
+                &self.assets.registry,
                 self.tag_items,
                 self.block_registries,
                 self.damage_hooks,
@@ -425,15 +425,16 @@ impl FallDamageWorld for MotionWorld<'_, '_, '_> {
     fn fall_distance_multiplier(&mut self) -> Result<f32> {
         // `EntityFluidInteraction.getFallDistanceMultiplier`: water zeroes
         // the fall, also when this tick's moves only touched it, lava halves
-        // it, anything else's terrain leaves it.
+        // it, a mod's fluid scales it as it declares, anything else's terrain leaves it.
         let fluids = &self.player.fluids;
         let touched = fluids.interaction.fall_distance_multiplier() == 0.0;
         Ok(if fluids.was_touching_water || touched {
             0.0
-        } else if self.player.is_in_lava() {
-            0.5
         } else {
-            1.0
+            let lava: f32 = if self.player.is_in_lava() { 0.5 } else { 1.0 };
+            self.player
+                .mod_fluid()
+                .map_or(lava, |m| lava.min(m.fall_distance_modifier))
         })
     }
     fn fall_distance(&self) -> f64 {
@@ -604,7 +605,7 @@ impl BlockLandingWorld for MotionWorld<'_, '_, '_> {
         cancel
     }
     fn template_suppressed(&self, state: BlockStateId) -> bool {
-        crate::block_contact::template_suppressed(self.assets.registry, state)
+        crate::block_contact::template_suppressed(&self.assets.registry, state)
     }
     fn suppressing_bounce(&mut self) -> Result<bool> {
         Ok(self.player.shift_key_down)
@@ -805,7 +806,7 @@ impl LivingFallWorld for FallCall<'_, '_, '_, '_> {
         self.world.player.hurt(
             &mut crate::health::DamageLevel::of(
                 self.world.scene,
-                self.world.assets.registry,
+                &self.world.assets.registry,
                 self.world.tag_items,
                 self.world.block_registries,
                 self.world.damage_hooks,
@@ -838,7 +839,7 @@ mod tests {
                 root.to_path_buf(),
             ))
             .unwrap();
-        let collision = crate::collisions::load(&root, assets.registry).unwrap();
+        let collision = crate::collisions::load(&root, &assets.registry).unwrap();
         let resources = MotionResources::load(&root, &assets).unwrap();
         let files = vec![
             (
@@ -924,7 +925,7 @@ mod tests {
                 root.to_path_buf(),
             ))
             .unwrap();
-        let collision = crate::collisions::load(&root, assets.registry).unwrap();
+        let collision = crate::collisions::load(&root, &assets.registry).unwrap();
         let resources = MotionResources::load(&root, &assets).unwrap();
         let mut scene = World::test_scene(&assets, &render, 1).unwrap();
         let egg = assets

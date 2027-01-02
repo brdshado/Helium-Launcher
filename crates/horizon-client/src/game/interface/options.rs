@@ -56,33 +56,6 @@ impl std::fmt::Display for FrameLimit {
 }
 
 #[cfg(feature = "horizon-extras")]
-#[path = "options/recommendation.rs"]
-mod recommendation;
-
-#[cfg(feature = "horizon-extras")]
-fn preset_suggestion(info: &wgpu::AdapterInfo) -> horizon_client::graphics_ui::PresetSuggestion {
-    use horizon_client::{graphics::Preset, graphics_ui::PresetSuggestion};
-    use horizon_threads::memory_budget::{self, Pressure};
-    use recommendation::Choice;
-
-    let memory = memory_budget::status();
-    let Some((choice, reason)) = recommendation::suggest(
-        info,
-        (memory.total_mb > 0).then_some(memory.total_mb),
-        memory.pressure != Pressure::Normal,
-    ) else {
-        return PresetSuggestion::Checking;
-    };
-    let preset = match choice {
-        Choice::Fastest => Preset::FullPerformance,
-        Choice::Fast => Preset::Performance,
-        Choice::Balanced => Preset::Balanced,
-        Choice::Quality => Preset::Quality,
-    };
-    PresetSuggestion::Ready(preset, reason)
-}
-
-#[cfg(feature = "horizon-extras")]
 mod frame_cap {
     #[derive(Clone, Copy)]
     pub(super) enum Source {
@@ -326,9 +299,13 @@ impl Game<'_> {
         let minecart_improvements = self.minecart_improvements();
         // Restore fullbright when leaving another server.
         self.hold_fullbright();
+        let touch_editor_available = self.title.is_none()
+            && self.player.is_some()
+            && (cfg!(target_os = "android") || self.touch_used());
         let ui = &mut self.ui.options;
         ui.open_at(!from_title && self.title.is_none(), page);
         ui.minecart_improvements = minecart_improvements;
+        ui.touch_editor_available = touch_editor_available;
         ui.languages = lang::available(&[&self.pack.source]);
         self.refresh_pack_lists();
         if direct {
@@ -400,16 +377,6 @@ impl Game<'_> {
                 .as_ref()
                 .is_some_and(|r| r.shader_pack_loading()),
         );
-        #[cfg(feature = "horizon-extras")]
-        if matches!(
-            self.ui.options.page(),
-            Page::Graphics | Page::GraphicsAdvanced | Page::GraphicsHdr
-        ) && let Some(renderer) = &self.renderer
-        {
-            self.ui
-                .options
-                .set_graphics_suggestion(preset_suggestion(&renderer.info));
-        }
         let output = self
             .renderer
             .as_ref()
@@ -772,7 +739,7 @@ impl Game<'_> {
                         self.settings.save(&Self::options_path());
                     }
                     self.settings.shader_packs =
-                        horizon_client::shader_pack_list::list(&Self::shader_packs_dir());
+                        horizon_client::shader_pack_list::scan(&Self::shader_packs_dir());
                 }
                 // Saved; the next frame's `shader_pack_inputs` loads the pick.
                 Event::ShaderPack => self.settings.save(&Self::options_path()),
@@ -793,6 +760,7 @@ impl Game<'_> {
                 Event::NativeSetting(i, j) => self.native_setting_event(i, j),
                 Event::Credits => self.open_win_screen(false, super::win::Finish::Options),
                 Event::HudEditor => self.open_hud_editor(true),
+                Event::TouchEditor => self.open_touch_editor(true),
                 // AccessibilityOptionsScreen's link button: ConfirmLinkScreen
                 // back to the options screen.
                 Event::AccessibilityHelp => {
@@ -908,11 +876,11 @@ impl Game<'_> {
         }
         let mut volumes = s.volumes;
         volumes[0] = 1.0;
-        // Splitscreen: the speakers are P1's, and so are their volumes.
+        // Splitscreen: the speakers are P1's, and so are their volumes and the narrator.
         if !self.options.split_guest {
             horizon_client::settings::set_source_volumes(volumes);
+            super::narrator::sync(s);
         }
-        super::narrator::sync(s);
         let chat = s.chat_options();
         let rescale = {
             let o = &self.ui.chat.options;
@@ -1127,6 +1095,14 @@ impl Game<'_> {
                 let mut clock = horizon_client::window::SleepingClock(self.frame_clock);
                 horizon_client::window::end_frame_on_grid(&mut self.limiter, limit, &mut clock);
             }
+        }
+    }
+    /// Waits here for the GPU and the display, so that the next frame, which would wait for
+    /// them once it has read its input, reads newer input (`horizon_client_render::low_latency`).
+    pub(super) fn hold_next_frame(&mut self, drawn: bool) {
+        let on = self.settings.horizon.low_latency;
+        if let Some(r) = self.renderer.as_mut() {
+            horizon_client_render::low_latency::hold(r.hold_next_frame(drawn, on));
         }
     }
 }

@@ -4,7 +4,7 @@ use super::*;
 
 /// Whether a launcher download page may be offered: a package-managed copy updates through
 /// its package manager, and a blank website is "hide the link" (see `Links`): no page.
-fn download_page_offered(website: &str, package_managed: bool) -> bool {
+pub(super) fn download_page_offered(website: &str, package_managed: bool) -> bool {
     !package_managed && !website.trim().is_empty()
 }
 
@@ -214,6 +214,7 @@ impl Launcher {
             play_after_build: None,
             native_done: None,
             native_error: None,
+            native_unfetched: false,
             native_failed_mods: Vec::new(),
             native_unreadable: Vec::new(),
             native_worlds: None,
@@ -292,8 +293,9 @@ impl Launcher {
             client: None,
             clients_behind: Vec::new(),
             behind_lines: 0,
-            client_error: cli::steam_error(),
+            client_error: None,
             client_started: None,
+            client_log_incomplete: false,
             client_home: None,
             client_build: None,
             api_notice: Default::default(),
@@ -642,6 +644,49 @@ impl Launcher {
         self.account_menu = false;
     }
 
+    /// Whether an in-window modal or overlay is up that Settings must not cover.
+    fn overlay_open(&self) -> bool {
+        self.welcoming()
+            || self.asking_consent()
+            || self.asking_owner()
+            || self.pending_consent.is_some()
+            || self.pending_build_import.is_some()
+            || self.instances.dialog.is_some()
+            || (self.page == Page::Servers
+                && (self.servers.create.is_some() || self.servers.confirm_delete))
+            || self.native_log.open
+            || (self.page == Page::Play
+                && self
+                    .screenshots
+                    .viewing
+                    .is_some_and(|i| i < self.screenshots.list.len()))
+            || self.held_dialog_open()
+    }
+
+    /// Opens Settings from the keyboard shortcut or app menu unless a blocking screen or dialog is
+    /// up, closing the command palette and any sidebar row menu first if open. Moves focus to
+    /// `root_focus` when opening so covered controls stop receiving input; leaves focus alone if
+    /// already on Settings (unless closing the palette moved it).
+    pub(super) fn open_settings_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay_open() {
+            return;
+        }
+        let closed_palette = if self.palette.is_some() {
+            self.palette_toggle(window, cx);
+            true
+        } else {
+            false
+        };
+        let closed_row_menu = self.row_menu.open.take().is_some();
+        if self.page != Page::Settings {
+            self.go(Page::Settings);
+            window.focus(&self.root_focus, cx);
+            cx.notify();
+        } else if closed_palette || closed_row_menu {
+            cx.notify();
+        }
+    }
+
     /// Opens Settings straight on the Updates section (in both Glass and Blocky), clearing any
     /// active Settings search so Updates is always visible and scrolling after layout completes.
     pub(crate) fn open_settings_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -744,10 +789,6 @@ impl Launcher {
         )
     }
 
-    pub(crate) fn launcher_download_available(&self) -> bool {
-        download_page_offered(&self.links.website, backend::package_managed_launcher())
-    }
-
     pub(crate) fn update_launcher(&mut self, release: Release) {
         if !backend::self_update_allowed()
             || matches!(
@@ -792,6 +833,10 @@ impl Launcher {
     /// Update: the window closes, the installer puts the new launcher in place and starts it.
     /// When another launcher already put it there, this one only restarts.
     pub(crate) fn apply_launcher_update(&mut self, cx: &mut App) {
+        // A button drawn before preparation started may still deliver its click.
+        if self.picker.builds.busy() {
+            return;
+        }
         self.hand_over_launcher_update(false, cx)
     }
 
@@ -822,20 +867,26 @@ impl Launcher {
         self.self_update = SelfUpdate::Failed(why);
     }
 
+    pub(super) fn min_launcher_activity(&self) -> horizon_launcher::min_launcher::Activity {
+        horizon_launcher::min_launcher::Activity {
+            game: self.game_running() || self.starting_client.is_some(),
+            preparing: self.preparing,
+            installing: self.installing.is_some()
+                || !self.removing.is_empty()
+                || self.picker.builds.busy(),
+        }
+    }
+
     /// A launcher older than links.json's `min_launcher` installs its downloaded update and restarts
     /// as soon as it is ready, once per start, unless a game it started runs or a version installs
     /// (`min_launcher`).
     pub(crate) fn follow_min_launcher(&mut self, cx: &mut App) {
-        use horizon_launcher::min_launcher::{self, Activity, Now};
+        use horizon_launcher::min_launcher::{self, Now};
         let now = Now {
             self_update_allowed: backend::self_update_allowed(),
             package_managed: backend::package_managed_launcher(),
             ready: matches!(self.self_update, SelfUpdate::Ready(_)),
-            activity: Activity {
-                game: self.game_running() || self.starting_client.is_some(),
-                preparing: self.preparing,
-                installing: self.installing.is_some() || !self.removing.is_empty(),
-            },
+            activity: self.min_launcher_activity(),
             tried: self.min_restart_tried,
         };
         if !min_launcher::installs_now(backend::VERSION, self.links.min_launcher.as_deref(), now) {
@@ -847,7 +898,7 @@ impl Launcher {
 
     /// An update must not interrupt a download or jump ahead of queued installs.
     pub(super) fn update_waits(&self) -> bool {
-        self.installing.is_some() || !self.install_queue.is_empty()
+        self.picker.builds.busy() || self.installing.is_some() || !self.install_queue.is_empty()
     }
 
     /// Installs the Horizon version the last check found, keeping the player's choice of
@@ -875,6 +926,7 @@ impl Launcher {
     }
 
     pub(crate) fn fetch_releases(&mut self) {
+        self.picker.builds.invalidate();
         self.releases = Load::Loading;
         self.notes.clear();
         let tx = self.tx.clone();
@@ -963,6 +1015,104 @@ fn observe_window_focus<T: 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    fn open_settings_shortcut_moves_focus_and_respects_overlays(cx: &mut gpui::TestAppContext) {
+        const CHILD: &str = "HORIZON_SETTINGS_SHORTCUT_TEST";
+        if std::env::var_os(CHILD).is_none() {
+            launcher_messages::tests::run_status_test(
+                "launcher_setup::tests::open_settings_shortcut_moves_focus_and_respects_overlays",
+                CHILD,
+                "Player",
+            );
+            return;
+        }
+        let (launcher, cx) = cx.add_window_view(Launcher::new);
+        let window_handle = cx.window_handle();
+        let _ = window_handle.update(cx, |_, window, cx| {
+            launcher.update(cx, |this, cx| {
+                // Ensure startup overlays are out of the way for in-app tests.
+                this.settings.welcomed = true;
+                this.collection.consent.version = horizon_telemetry::CONSENT_VERSION;
+                this.pending_consent = None;
+                this.pending_build_import = None;
+
+                // Open instance dialog: shortcut must not cover it.
+                this.page = Page::Play;
+                this.open_instance_dialog(None);
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Play);
+                this.instances.dialog = None;
+
+                // Create-server dialog on Servers: shortcut must not cover it.
+                this.page = Page::Servers;
+                this.open_create(cx);
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Servers);
+                this.servers.create = None;
+
+                // Confirm-delete on Servers: shortcut must not cover it.
+                this.servers.confirm_delete = true;
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Servers);
+                this.servers.confirm_delete = false;
+
+                // Native build log panel: shortcut must not cover it.
+                this.page = Page::Play;
+                this.native_log.open = true;
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Play);
+                this.native_log.open = false;
+
+                // Screenshot viewer on Play: shortcut must not cover a valid open shot.
+                this.screenshots
+                    .list
+                    .push(horizon_launcher::screenshots::Shot {
+                        path: std::path::PathBuf::from("shot.png"),
+                        name: "shot.png".into(),
+                        taken: std::time::UNIX_EPOCH,
+                        size: 1,
+                    });
+                this.screenshots.viewing = Some(0);
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Play);
+                // An out-of-bounds viewing index renders no viewer and must not block Settings.
+                this.screenshots.viewing = Some(1);
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Settings);
+                this.screenshots.viewing = None;
+                this.screenshots.list.clear();
+
+                // Opening Settings from another page with a focused control moves focus to root
+                // and dismisses an open sidebar row menu.
+                this.page = Page::Mods;
+                this.row_menu.open = Some(("default".into(), false));
+                let other_focus = cx.focus_handle();
+                window.focus(&other_focus, cx);
+                assert!(other_focus.is_focused(window));
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Settings);
+                assert!(this.row_menu.open.is_none());
+                assert!(this.root_focus.is_focused(window));
+                assert!(!other_focus.is_focused(window));
+
+                // Pressing the shortcut while already on Settings preserves current focus.
+                window.focus(&this.settings_query_focus, cx);
+                assert!(this.settings_query_focus.is_focused(window));
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Settings);
+                assert!(this.settings_query_focus.is_focused(window));
+
+                // Pressing the shortcut while already on Settings with the palette open closes it.
+                this.palette_toggle(window, cx);
+                assert!(this.palette.is_some());
+                this.open_settings_shortcut(window, cx);
+                assert!(this.page == Page::Settings);
+                assert!(this.palette.is_none());
+                assert!(this.root_focus.is_focused(window));
+            });
+        });
+    }
 
     #[gpui::test]
     fn refresh_failure_never_replaces_a_retry(cx: &mut gpui::TestAppContext) {

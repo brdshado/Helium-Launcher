@@ -1172,7 +1172,7 @@ pub(crate) fn merged_face_occludes(
             .face_shape(max_face.opposite())
             .unwrap_or_else(|_| empty.clone())
     } else {
-        empty.clone()
+        empty
     };
     let union = match first_slice.join(&second_slice, ShapeOp::OR) {
         Ok(shape) => shape,
@@ -1308,6 +1308,7 @@ mod tests {
                 id: format!("fluid_facts:{id}"),
                 flowing_id: format!("fluid_facts:flowing_{id}"),
                 bucket: None,
+                entities: None,
                 rules: ModFluidRules {
                     tick_delay,
                     drop_off: 1,

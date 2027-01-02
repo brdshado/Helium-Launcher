@@ -45,7 +45,7 @@ pub(super) fn tables() -> BackendContext<'static> {
 
 fn save_tables(registry: &'static BlockRegistry) -> SaveTables {
     SaveTables::new(&Assets {
-        registry,
+        registry: registry.clone(),
         properties: Properties::for_tests(&[
             (true, false, false, false),
             (false, false, true, true),
@@ -1381,6 +1381,7 @@ fn refuses_a_native_store_written_with_a_different_registry() {
             id: "test:oil".into(),
             flowing_id: "test:flowing_oil".into(),
             bucket: None,
+            entities: None,
             rules: ModFluidRules {
                 tick_delay: 20,
                 drop_off: 2,

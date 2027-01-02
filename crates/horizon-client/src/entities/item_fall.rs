@@ -25,6 +25,7 @@ impl ItemEntity {
             section_order: 0,
             no_gravity: false,
             health: 5,
+            destroyed: false,
             fire_ticks: 0,
             thrower: None,
             target: None,
@@ -50,6 +51,7 @@ impl ItemEntity {
                 horizon_core::random::LegacyRandom::new(0),
             ),
             size_answer: None,
+            last_move: None,
         }
     }
     /// `Entity.updateFallDistanceAndCheckFallDamage` after the item's move: `reset_clip` is the cast

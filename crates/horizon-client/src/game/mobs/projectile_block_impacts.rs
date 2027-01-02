@@ -41,7 +41,7 @@ impl Game<'_> {
         pos: [i32; 3],
     ) {
         let state = self.world.block(pos[0], pos[1], pos[2]);
-        let Some(reaction) = burning_reaction(self.pack.assets.registry, self.res.facts(), state)
+        let Some(reaction) = burning_reaction(&self.pack.assets.registry, self.res.facts(), state)
         else {
             return;
         };
@@ -75,6 +75,22 @@ impl Game<'_> {
                 owner_uuid,
             },
         )
+    }
+
+    /// Whether powder snow at `pos` melts when it puts out a shot with this owner, guest and owner UUID
+    /// (`PowderSnowBlock.entityInside`).
+    pub(super) fn shot_melts_snow(
+        &self,
+        (owner, guest, owner_uuid): (Option<Who>, Option<u32>, Option<[i32; 4]>),
+        pos: [i32; 3],
+    ) -> bool {
+        let at = BlockPos::new(pos[0], pos[1], pos[2]);
+        self.is_powder_snow(pos)
+            && self.can_entity_grief(None)
+            && self
+                .projectile_reaction((owner, guest, owner_uuid), at, BlockReaction::PutOut)
+                .is_some()
+            && self.player_shot_may_interact(owner, guest, owner_uuid, at) != Some(false)
     }
 
     /// `TargetBlock.onProjectileHit`: a target block takes its power from
@@ -121,7 +137,7 @@ mod candle_tests {
     #[ignore = "daily"]
     fn a_burning_projectile_knows_a_candle_by_its_class_not_its_id() {
         crate::game::native_entity_refs::tests::with_game(|game| {
-            let registry = game.pack.assets.registry;
+            let registry = &game.pack.assets.registry;
             for (block, class, lights) in [
                 ("minecraft:redstone_lamp", "AbstractCandleBlock", true),
                 ("minecraft:candle", "RedstoneLampBlock", false),
@@ -178,7 +194,7 @@ mod tests {
             game.world.chunks.insert((0, 0), std::sync::Arc::new(empty));
             // The forced chunk ticks entities once its ticket is applied.
             game.tickets.update(None);
-            let registry = game.pack.assets.registry;
+            let registry = &game.pack.assets.registry.clone();
             let lights = |game: &mut Game<'_>, name: &str, hit: &dyn Fn(&mut Game<'_>)| {
                 let state = registry.default_state(name).unwrap();
                 let mut unlit = registry.state(state).unwrap().clone();

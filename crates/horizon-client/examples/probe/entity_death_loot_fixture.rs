@@ -127,7 +127,7 @@ pub fn main() -> horizon_client::Result<()> {
     let loot = LootData::load(root, &PackOverlay::NONE, &defaults)?;
     // Block loot for an enderman's carried block (BlockState.getDrops).
     let assets = Assets::load(root)?;
-    let registry = assets.registry;
+    let registry = &assets.registry;
     let facts = BlockFacts::load(root, registry)?;
     let block_items = Items::load(root, registry, &facts, &PackOverlay::NONE, &defaults)?;
     // The stand-in level's random (RandomSource.create(0)), never reset.
@@ -386,6 +386,7 @@ pub fn main() -> horizon_client::Result<()> {
                 raid_at: false,
                 custom_data: None,
                 scores: Default::default(),
+                nbt: None,
             };
             // Vanilla's entity tables all name a random sequence: no level random.
             let mut level = horizon_core::random::LevelRandom::for_level(LegacyRandom::new(0));

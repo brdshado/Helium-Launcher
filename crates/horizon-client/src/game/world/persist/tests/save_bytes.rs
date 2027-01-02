@@ -13,7 +13,7 @@ fn save_bytes_match_single_batch_and_eager_paths_across_chunk_borders() {
 
     super::super::native_entity_refs::tests::with_game(|game| {
         game.world.game_time = 1234;
-        let registry = game.pack.assets.registry;
+        let registry = &game.pack.assets.registry;
         let comparator = registry.default_state("minecraft:comparator").unwrap().0;
         let hopper = registry.default_state("minecraft:hopper").unwrap().0;
         let barrel = registry.default_state("minecraft:barrel").unwrap().0;
@@ -193,7 +193,8 @@ fn save_bytes_match_single_batch_and_eager_paths_across_chunk_borders() {
                 .insert(BlockPos::new(x, y, z), output);
         }
         for (index, &(x, y, z)) in hopper_positions.iter().enumerate() {
-            game.hoppers
+            game.block_activity
+                .hoppers
                 .insert((x, y, z), HopperState::with_cooldown(index as i32 * 5 + 1));
         }
         let pistons = [

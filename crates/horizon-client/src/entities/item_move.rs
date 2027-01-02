@@ -12,7 +12,7 @@ impl ItemEntity {
         &mut self,
         world: &World,
         facts: &BlockFacts,
-        collision: &BlockCollisionRegistry<'_>,
+        collision: &BlockCollisionRegistry,
         no_physics: bool,
         heights: (f64, f64),
         entity_boxes: &[Aabb],
@@ -44,7 +44,7 @@ impl ItemEntity {
         &mut self,
         world: &World,
         facts: &BlockFacts,
-        collision: &BlockCollisionRegistry<'_>,
+        collision: &BlockCollisionRegistry,
         no_physics: bool,
         escape_speed: Option<f32>,
         (water_height, lava_height): (f64, f64),
@@ -122,7 +122,10 @@ impl ItemEntity {
                 horizon_world::entity_move::MoverType::SelfMovement,
                 wanted,
             );
+            let record =
+                |to, original| horizon_world::entity_move::MovementRecord { from, to, original };
             if gate.skipped() {
+                self.last_move = Some(record(from, None));
                 return ItemStep {
                     old_velocity,
                     prior_fall,
@@ -174,6 +177,8 @@ impl ItemEntity {
                     self.position.z + moved.z,
                 );
             }
+            let original = (applied && !no_physics).then_some(wanted);
+            self.last_move = Some(record(self.position, original));
             let mut landed = None;
             let mut vertical_contact = None;
             let mut touched_water = water_height > 0.0;

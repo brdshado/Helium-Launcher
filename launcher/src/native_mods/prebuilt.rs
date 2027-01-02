@@ -458,11 +458,24 @@ fn link_tree(slice: &Path, dir: &Path, into: &Path) -> Result<(), String> {
             ));
         }
         fs::create_dir_all(to.parent().expect("a file has a folder")).map_err(|e| e.to_string())?;
-        if fs::hard_link(&path, &to).is_err() {
-            fs::copy(&path, &to).map_err(|e| format!("{}: {e}", path.display()))?;
-        }
+        share(&path, &to).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(())
+}
+
+/// The file `from` at `to` as well: linked, or copied where a link can't be made. Android refuses
+/// apps hard links, and phones have no room for a copy of the game each time. A manifest is copied
+/// there: whose crate it is goes by the folder it is in.
+fn share(from: &Path, to: &Path) -> std::io::Result<()> {
+    let linked = fs::hard_link(from, to);
+    #[cfg(target_os = "android")]
+    let linked = linked.or_else(|refused| {
+        if from.file_name().is_some_and(|name| name == "Cargo.toml") {
+            return Err(refused);
+        }
+        std::os::unix::fs::symlink(from.canonicalize()?, to)
+    });
+    linked.or_else(|_| fs::copy(from, to).map(drop))
 }
 
 /// Lay the whole prebuilt game in `whole` out as its three slices under `build` ([`Package`]),
@@ -513,7 +526,7 @@ fn lay_out(whole: &Path, build: &Path, link: bool) -> Result<Package, String> {
         });
         fs::create_dir_all(to.parent().expect("a file has a folder")).map_err(|e| e.to_string())?;
         let moved = if link {
-            fs::hard_link(&file, &to).or_else(|_| fs::copy(&file, &to).map(drop))
+            share(&file, &to)
         } else {
             fs::rename(&file, &to)
         };
@@ -767,8 +780,12 @@ pub(super) fn rustc_with(rust: &Toolchain, search: &[&Path], edition: &str) -> C
         "-C",
         OPT_LEVEL,
     ]);
+    // The compiler on Android is another system's (`rust_toolchain/android.rs`).
+    if cfg!(target_os = "android") {
+        cmd.args(["--target", rust.host.target]);
+    }
     if let Some(origin) = match std::env::consts::OS {
-        "linux" => Some("-Wl,-rpath,$ORIGIN"),
+        "linux" | "android" => Some("-Wl,-rpath,$ORIGIN"),
         "macos" => Some("-Wl,-rpath,@loader_path"),
         _ => None,
     } {
@@ -912,7 +929,7 @@ pub(super) fn compile(
     }
     // Every route's outputs are kept per SDK build (its files, the toolchain and the launcher's
     // settings): a library reused across builds was always compiled from the same SDK inputs.
-    let key = kept_build(rust, package)?;
+    let key = kept_build(rust, package, route)?;
     if route == Route::Api {
         let out = &builds.join(format!("api-{key}"));
         let built = super::api_route::compile(
@@ -954,7 +971,7 @@ pub(super) fn compile(
             resolution,
             super::registry_compile::Options {
                 consent,
-                adapter: &std::env::current_exe().map_err(|e| e.to_string())?,
+                adapter: crate::backend::exe_path(),
                 diagnostics,
                 on_timings,
                 on_units,
@@ -978,7 +995,7 @@ pub(super) fn compile(
     for project in projects {
         catalog.log_mixins(&project.bundle.manifest)?;
     }
-    fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    prepare_output(out)?;
     crate::storage::mark_used(out).map_err(super::cache_error)?;
     let deps = game.join("deps");
     let sdk = identity(game)?;
@@ -1260,6 +1277,12 @@ fn keep_library(
     Ok(Compiled { path, link })
 }
 
+/// Keep libraries and fingerprints, but never let an include see a deleted file or a removed mod.
+pub(super) fn prepare_output(out: &Path) -> Result<(), String> {
+    fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    super::clear_incoming(&out.join("staged"))
+}
+
 /// Compile the mod against the SDK and the verified libraries of its dependencies.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn compile_mod<'a>(
@@ -1283,7 +1306,7 @@ pub(super) fn compile_mod<'a>(
     let krate = project.crate_name();
     // Compile an isolated copy of the mod crate.
     let staged = out.join("staged").join(id);
-    super::copy_bundle(project.bundle, &staged)?;
+    let inputs = super::package::stage_crate(project.bundle, &staged)?;
     let source = staged.join(
         project
             .cargo
@@ -1334,9 +1357,7 @@ pub(super) fn compile_mod<'a>(
     let mut hash = Sha256::new();
     hash.update(build);
     hash.update(entry);
-    hash.update(
-        super::source_digest(project.bundle).ok_or(tr("Could not hash native mod inputs"))?,
-    );
+    hash.update(inputs);
     let version = &project.bundle.manifest.version;
     let identity = library_record::identity(build, id, version);
     let library = keep_library(library, identity, hash, &links, || {
@@ -1411,29 +1432,30 @@ pub fn compiling(id: &str) -> String {
 /// builds, with which crates, the cargo arguments, the compiler plan or how it stages. A build
 /// made by other rules is not used again, neither cargo's output nor the finished one: the next
 /// Play builds anew, and a mod those rules left out gets its chance.
-pub(crate) const RULES: u32 = 5;
+pub(crate) const RULES: u32 = 6;
 
-/// The folder a registry build's cargo output is kept in, under `native/prebuilt-build`: one per
-/// game build, Rust toolchain and launcher settings ([`RULES`]). Inside one, cargo's
-/// own fingerprints decide what to rebuild.
-fn kept_build(rust: &Toolchain, package: &Package) -> Result<String, String> {
+/// The key for a route's retained output under `native/prebuilt-build`: the game build, Rust
+/// toolchain, launcher settings ([`RULES`]) and the slices that route uses. Inside one, cargo
+/// or the direct library fingerprints decide what to rebuild.
+fn kept_build(rust: &Toolchain, package: &Package, route: Route) -> Result<String, String> {
     let sdk = identity(&package.runtime)?;
     let mut hasher = Sha256::new();
     hasher.update(RULES.to_le_bytes());
     hasher.update(rust_toolchain::VERSION.as_bytes());
     hasher.update(rust.host.target.as_bytes());
-    // The package's files reach rustc and the linker through the compiler plan, which cargo
-    // doesn't fingerprint: a package any of whose files differ is another key. Each file is known
+    // The selected slices reach rustc and the linker through the compiler plan, which cargo
+    // doesn't fingerprint: a change to any of their files is another key. Each file is known
     // by its slice, path, length and modified time, read from the slices themselves (the whole
     // game they are linked into is laid out again every build): a downloaded package was checked
     // against its release's sums when it was unpacked, and a rebuilt local SDK writes its files
-    // anew.
+    // anew. The API compiler only searches runtime and api; downloading engine for another
+    // instance must not invalidate its otherwise unchanged libraries.
     let mut files = Vec::new();
-    for (name, slice) in [
-        ("runtime", &package.runtime),
-        ("api", &package.api),
-        ("engine", &package.engine),
-    ] {
+    let engine = (route != Route::Api).then_some(("engine", &package.engine));
+    for (name, slice) in [("runtime", &package.runtime), ("api", &package.api)]
+        .into_iter()
+        .chain(engine)
+    {
         sdk_files(slice, Path::new(name), &mut files).map_err(|e| e.to_string())?;
     }
     files.sort();
