@@ -2514,7 +2514,7 @@ impl Game<'_> {
             Some(EditorOverlay::Sign) => self.close_sign_editor(),
             Some(EditorOverlay::Book) => {
                 if let Err(e) = self.book_control(Some("done")) {
-                    log::warn!("Horizon: on-screen keyboard: {e}");
+                    log::warn!("Helium Launcher: on-screen keyboard: {e}");
                 }
             }
             None => {}

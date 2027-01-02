@@ -204,7 +204,10 @@ fn start_refusal<'a>(
 ) -> Option<&'a str> {
     let Some(header) = lines
         .iter()
-        .position(|line| line == "Horizon: Compiled native mods cannot be loaded:")
+        .position(|line| {
+            line == "Helium Launcher: Compiled native mods cannot be loaded:"
+                || line == "Helium Launcher: Compiled native mods cannot be loaded:"
+        })
     else {
         return refusal(lines.iter().map(String::as_str));
     };
@@ -233,7 +236,9 @@ fn start_refusal<'a>(
 // identify a single mod. Never infer a name from a panic, a stack frame or a path.
 fn refusal<'a>(lines: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut ids = lines.filter_map(|line| {
-        let msg = line.strip_prefix("Horizon: ")?;
+        let msg = line
+            .strip_prefix("Helium Launcher: ")
+            .or_else(|| line.strip_prefix("Helium Launcher: "))?;
         let detail = msg
             .strip_prefix("mod load refused: ")
             .or_else(|| msg.strip_prefix("refusing native startup: mod "))
@@ -276,9 +281,9 @@ mod tests {
     #[test]
     fn one_refused_trial_keeps_the_other_two_running() {
         for line in [
-            "Horizon: mod load refused: second: missing dependency",
-            "Horizon: second: game::tick: a patched copy was already installed; the game was not started",
-            "Horizon: refusing native startup: mod second: lib.so: invalid library file",
+            "Helium Launcher: mod load refused: second: missing dependency",
+            "Helium Launcher: second: game::tick: a patched copy was already installed; the game was not started",
+            "Helium Launcher: refusing native startup: mod second: lib.so: invalid library file",
         ] {
             let r=failed(refusal([line].into_iter()));
             assert!(r.automatic());
@@ -290,9 +295,9 @@ mod tests {
     fn an_unknown_exit_only_offers_to_leave_out_the_trials() {
         for lines in [
             vec!["panic in first"],
-            vec!["Horizon: first, second: game::tick: a patched copy was already installed; the game was not started"],
-            vec!["Horizon: mod load refused: third: error"],
-            vec!["Horizon: mod load refused: first: error","Horizon: mod load refused: second: error"],
+            vec!["Helium Launcher: first, second: game::tick: a patched copy was already installed; the game was not started"],
+            vec!["Helium Launcher: mod load refused: third: error"],
+            vec!["Helium Launcher: mod load refused: first: error","Helium Launcher: mod load refused: second: error"],
         ] {
             let r=failed(refusal(lines.into_iter()));
             assert!(!r.automatic());

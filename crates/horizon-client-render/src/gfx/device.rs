@@ -198,7 +198,7 @@ pub fn gpu_kind(device_type: &str) -> &'static str {
 pub(crate) fn describe_adapter(adapter: &wgpu::Adapter) {
     let info = adapter.get_info();
     log::info!(
-        "Horizon renderer: {} ({:?}, {:?})",
+        "Helium Launcher renderer: {} ({:?}, {:?})",
         info.name,
         info.backend,
         info.device_type
@@ -260,7 +260,7 @@ pub(super) fn log_presenting(
     let choice = CHOICE.lock().unwrap_or_else(|e| e.into_inner());
     let route = swapchain_route(instance, info.backend).unwrap_or("unknown");
     let line = presenting_line(info, &choice, route, mode);
-    log::info!("Horizon renderer: {line}");
+    log::info!("Helium Launcher renderer: {line}");
 }
 fn presenting_line(
     info: &wgpu::AdapterInfo,
@@ -439,7 +439,7 @@ impl<'a> RendererWindow<'a> {
         if self.replace
             && let Some(recreate) = &mut self.recreate
         {
-            log::warn!("Horizon renderer: retrying surface setup on a fresh window");
+            log::warn!("Helium Launcher renderer: retrying surface setup on a fresh window");
             self.current = Target::Native(
                 recreate().map_err(|e| NoDevice::Failed(format!("creating a new window: {e}")))?,
             );
@@ -492,10 +492,31 @@ pub(super) async fn open_device(
             panic!("{message}");
         },
     );
-    let opened = open_device_search(window, offscreen, wgpu_backend, api, needs, &active_api).await;
+    let cached_auto = (!wgpu_backend && !window.single_backend && api == GraphicsApi::Auto)
+        .then(super::safe_start::cached_auto_backend)
+        .flatten();
+    let opened = open_device_search(
+        window,
+        offscreen,
+        wgpu_backend,
+        api,
+        cached_auto,
+        needs,
+        &active_api,
+    )
+    .await;
     searched.store(true, std::sync::atomic::Ordering::Release);
-    if opened.is_ok() {
+    if let Ok(opened) = &opened {
         super::safe_start::clear_watchdog_hang();
+        let info = opened.adapter.get_info();
+        if !wgpu_backend
+            && !window.single_backend
+            && api == GraphicsApi::Auto
+            && info.device_type != wgpu::DeviceType::Cpu
+        {
+            let used = api_for_backends(wgpu::Backends::from(info.backend), GraphicsApi::Auto);
+            super::safe_start::record_auto_backend(used);
+        }
     }
     drop(disarm);
     opened
@@ -507,16 +528,18 @@ async fn open_device_search(
     offscreen: bool,
     wgpu_backend: bool,
     effective_api: GraphicsApi,
+    cached_auto: Option<GraphicsApi>,
     needs: surface_setup::DeviceNeeds,
     active_api: &std::sync::Mutex<GraphicsApi>,
 ) -> Result<Opened> {
-    let tries = device_search(
+    let tries = device_search_with_cache(
         effective_api,
         std::env::consts::OS,
         // The machine's: the x64 build emulated on a Windows ARM64 PC has its GPU too (#7513).
         horizon_system::machine_arch(),
         wgpu_backend,
         window.single_backend,
+        cached_auto,
     );
     // WGPU_BACKEND chooses the backend itself, so its choice is explicit for the guard.
     let policy_api = if wgpu_backend {
@@ -536,7 +559,7 @@ async fn open_device_search(
             Ok(opened) => {
                 if let Some(first) = &first {
                     log::warn!(
-                        "Horizon renderer: the chosen graphics API gave no GPU ({first}); {}",
+                        "Helium Launcher renderer: the chosen graphics API gave no GPU ({first}); {}",
                         if allow_cpu {
                             "rendering on the CPU, which is slow"
                         } else {
@@ -592,7 +615,7 @@ pub(super) fn arm_search_watchdog(
 pub(super) fn device_search_timed_out(waited: Duration) -> String {
     format!(
         "Horizon could not get a graphics device: the graphics driver stopped answering while \
-         the game was picking a GPU ({waited:?}). The last \"Horizon renderer:\" line in the \
+         the game was picking a GPU ({waited:?}). The last \"Helium Launcher renderer:\" line in the \
          log names the graphics API it was asking. Update your GPU driver and start again; to \
          try another API meanwhile, set graphicsApi to opengl, dx12 or vulkan in options.txt, \
          or start the game with HORIZON_GRAPHICS_API=opengl (or dx12, or vulkan)"
@@ -614,7 +637,29 @@ pub(crate) fn device_search(
     wgpu_backend: bool,
     single_backend: bool,
 ) -> Vec<(Vec<wgpu::Backends>, bool)> {
-    let chosen = backend_order(api, os, arch, wgpu_backend);
+    device_search_with_cache(api, os, arch, wgpu_backend, single_backend, None)
+}
+
+pub(crate) fn device_search_with_cache(
+    api: GraphicsApi,
+    os: &str,
+    arch: &str,
+    wgpu_backend: bool,
+    single_backend: bool,
+    cached_auto: Option<GraphicsApi>,
+) -> Vec<(Vec<wgpu::Backends>, bool)> {
+    let mut chosen = backend_order(api, os, arch, wgpu_backend);
+    if !wgpu_backend
+        && !single_backend
+        && api == GraphicsApi::Auto
+        && let Some(cached) = cached_auto
+        && let Some(preferred) = backend_order(cached, os, arch, false).into_iter().next()
+        && let Some(pos) = chosen.iter().position(|b| *b == preferred)
+        && pos > 0
+    {
+        chosen.remove(pos);
+        chosen.insert(0, preferred);
+    }
     let mut tries = vec![(chosen.clone(), false)];
     if !single_backend && chosen != [wgpu::Backends::DX12] {
         let others: Vec<_> = backend_order(GraphicsApi::Auto, os, arch, wgpu_backend)
@@ -658,7 +703,7 @@ async fn open_device_with(
         }
         let name = backends_name(backends);
         if attempt > 0 {
-            log::warn!("Horizon renderer: trying {name} ({})", failures.join("; "));
+            log::warn!("Helium Launcher renderer: trying {name} ({})", failures.join("; "));
         } else {
             // The search's first driver call is this backend's own, and a hanging driver
             // blocks inside it: with nothing after this line, the log names the backend
@@ -700,7 +745,7 @@ async fn open_with_retry(
     {
         Err(NoDevice::NoAdapter(hidden)) => {
             log::warn!(
-                "Horizon renderer: {} has no conformant adapter ({hidden}); asking again for the \
+                "Helium Launcher renderer: {} has no conformant adapter ({hidden}); asking again for the \
                  ones wgpu hides as non-conformant",
                 backends_name(backends)
             );
@@ -713,7 +758,7 @@ async fn open_with_retry(
                     let info = opened.adapter.get_info();
                     if is_broken_haswell_vulkan(&info) {
                         log::warn!(
-                            "Horizon renderer: skipping {} on Vulkan because Mesa hasvk suffers from \
+                            "Helium Launcher renderer: skipping {} on Vulkan because Mesa hasvk suffers from \
                              vertex corruption on Haswell; falling back to next backend",
                             info.name
                         );
@@ -723,7 +768,7 @@ async fn open_with_retry(
                         ));
                     }
                     log::warn!(
-                        "Horizon renderer: using {} although its driver reports no Vulkan \
+                        "Helium Launcher renderer: using {} although its driver reports no Vulkan \
                          conformance version",
                         info.name
                     );
@@ -838,7 +883,7 @@ async fn open_backend(
     };
     if skip_vulkan_for_old_nvidia(policy_api, std::env::consts::OS, &adapter_info) {
         log::warn!(
-            "Horizon renderer: skipping {} on Vulkan: NVIDIA driver {} is older than 430 and \
+            "Helium Launcher renderer: skipping {} on Vulkan: NVIDIA driver {} is older than 430 and \
              crashes in the driver; trying the next backend",
             adapter_info.name,
             adapter_info.driver_info.trim()
@@ -967,7 +1012,7 @@ async fn open_backend(
             .flatten();
         let Some(next) = next else {
             log::warn!(
-                "Horizon renderer: skipping {} on {name}: {what} ({why}), and no other {name} \
+                "Helium Launcher renderer: skipping {} on {name}: {what} ({why}), and no other {name} \
                  adapter can stand in",
                 info.name
             );
@@ -978,7 +1023,7 @@ async fn open_backend(
         };
         adapter = others[next].clone();
         log::warn!(
-            "Horizon renderer: skipping {} on {name}: {what} ({why}); trying {}",
+            "Helium Launcher renderer: skipping {} on {name}: {what} ({why}); trying {}",
             info.name,
             adapter.get_info().name
         );
@@ -1056,7 +1101,7 @@ async fn open_dxc(
 )> {
     let Some(dll) = dx12_compiler::bundled_dll() else {
         log::info!(
-            "Horizon renderer: no {} beside the game; DirectX 12 compiles shaders with FXC",
+            "Helium Launcher renderer: no {} beside the game; DirectX 12 compiles shaders with FXC",
             dx12_compiler::DLL
         );
         return None;
@@ -1065,7 +1110,7 @@ async fn open_dxc(
     let why = match surface_and_adapter(&instance, window, None).await {
         Ok((surface, adapter)) if dx12_compiler::same_adapter(fxc, &adapter.get_info()) => {
             log::info!(
-                "Horizon renderer: DirectX 12 compiles shaders with DXC ({}) on this {:?}",
+                "Helium Launcher renderer: DirectX 12 compiles shaders with DXC ({}) on this {:?}",
                 dll.display(),
                 fxc.device_type
             );
@@ -1075,7 +1120,7 @@ async fn open_dxc(
         Err(NoDevice::Failed(e) | NoDevice::NoAdapter(e)) => e,
     };
     log::warn!(
-        "Horizon renderer: DXC from {} didn't load ({why}); DirectX 12 compiles shaders with FXC",
+        "Helium Launcher renderer: DXC from {} didn't load ({why}); DirectX 12 compiles shaders with FXC",
         dll.display()
     );
     None

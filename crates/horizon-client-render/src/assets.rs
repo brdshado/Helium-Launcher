@@ -483,7 +483,7 @@ impl RenderAssets {
                 .flatten()
             {
                 if let Err(why) = sprites.try_insert(&name) {
-                    log::warn!("Horizon: fluid sprite {name:?}: {why}; vanilla's is drawn");
+                    log::warn!("Helium Launcher: fluid sprite {name:?}: {why}; vanilla's is drawn");
                 }
             }
         }

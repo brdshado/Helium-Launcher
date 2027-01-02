@@ -1102,7 +1102,7 @@ fn pinned_object<'a>(
 }
 
 /// How [`build`] starts its error when mods pin another Horizon revision.
-pub const MISMATCH: &str = "Made for other Horizon versions: ";
+pub const MISMATCH: &str = "Made for other Helium Launcher versions: ";
 
 /// Each pinned mod whose Horizon revision isn't `revision`, as `id → pin`, and the build's.
 fn mismatch(mods: &[Bundle], revision: &str) -> Option<String> {
@@ -1161,7 +1161,7 @@ pub(crate) fn checked_about(version: &str) -> Result<Option<About>, String> {
         return Ok(None);
     }
     about_in(&backend::version_dir(version)).map(Some).ok_or_else(|| trf(
-        "Native build {version} has a missing or invalid native-mods.json record. Rebuild it from an installed Horizon version.",
+        "Native build {version} has a missing or invalid native-mods.json record. Rebuild it from an installed Helium Launcher version.",
         &[("version", version)],
     ))
 }

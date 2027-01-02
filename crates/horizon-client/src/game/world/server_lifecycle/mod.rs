@@ -413,7 +413,7 @@ impl Game<'_> {
             result = Err(shutdown_panic(payload.as_ref()).into());
         }
         if let Err(error) = self.world_writes.flush() {
-            log::warn!("Horizon: an autosave's level.dat did not reach the disk: {error}");
+            log::warn!("Helium Launcher: an autosave's level.dat did not reach the disk: {error}");
         }
         self.world_writes.clear_error();
         self.session_lock = None;

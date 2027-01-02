@@ -486,12 +486,7 @@ impl Launcher {
                 .gap(px(10.))
                 .h(px(theme::TOPBAR))
                 .px(px(8.))
-                .child(mark(24., &t))
-                .child(
-                    shell::text(theme::night::TITLE, shell::c(n.ink))
-                        .font_family(theme::DISPLAY_FONT)
-                        .child(tr("Helium Launcher")),
-                )
+                .child(crate::widgets::wordmark(22., t.dark, &t))
         });
         crate::pad_nav::viewport_scope(
             shell::sidebar_plate(&t)

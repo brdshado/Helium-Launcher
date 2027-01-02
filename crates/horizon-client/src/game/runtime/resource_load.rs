@@ -822,7 +822,7 @@ pub(super) fn load_resources_with_source(
                      source: &horizon_assets::resource_source::ResourceSource| {
         if menu {
             log::info!(
-                "Horizon: UI bundle ready after {} ms",
+                "Helium Launcher: UI bundle ready after {} ms",
                 started.elapsed().as_millis()
             );
             publish(ui, root, source);
@@ -869,7 +869,7 @@ pub(super) fn load_resources_with_source(
         let failure = horizon_client::mod_content::discard_if_named(resolved.prepared(), &failure)
             .unwrap_or(failure);
         log::warn!(
-            "Horizon: resource packs failed to load ({failure}); using the default resources"
+            "Helium Launcher: resource packs failed to load ({failure}); using the default resources"
         );
         pack_error = Some(failure);
         can_rollback = false;
@@ -976,7 +976,7 @@ pub(super) fn load_resources_with_source(
             for (id, to) in &resolved.blocks {
                 if let Some(kind) = level_mods::unreadable_block_entity(id, to) {
                     log::warn!(
-                        "Horizon: {id}: without_mod: {to} has no {kind} block entity, so it cannot use what {id} holds"
+                        "Helium Launcher: {id}: without_mod: {to} has no {kind} block entity, so it cannot use what {id} holds"
                     );
                 }
             }
@@ -1063,7 +1063,7 @@ pub(super) fn load_resources_with_source(
     let resources = Arc::new(resources);
     if menu {
         log::info!(
-            "Horizon: core-ready after {} ms",
+            "Helium Launcher: core-ready after {} ms",
             started.elapsed().as_millis()
         );
     }
@@ -1108,7 +1108,7 @@ pub(super) fn load_resources_with_source(
                     .map_err(|_| "world resources already loaded".to_owned())?;
                 progress.set(9);
                 log::info!(
-                    "Horizon: rest-ready after {} ms",
+                    "Helium Launcher: rest-ready after {} ms",
                     started.elapsed().as_millis()
                 );
                 write_prepared_files(vanilla_root);
@@ -1198,7 +1198,7 @@ pub(super) fn load_resources_with_source(
             }
         };
         log::info!(
-            "Horizon: handoff CPU resources prepared on worker in {} ms",
+            "Helium Launcher: handoff CPU resources prepared on worker in {} ms",
             prepared_at.elapsed().as_millis()
         );
         (Some(game_cpu), renderer_cpu, sounds)
@@ -1220,7 +1220,7 @@ pub(super) fn load_resources_with_source(
         ) {
             Ok(steps) => steps,
             Err(error) => {
-                log::warn!("Horizon: resource reload failed: {error}");
+                log::warn!("Helium Launcher: resource reload failed: {error}");
                 Vec::new()
             }
         }
@@ -1259,16 +1259,16 @@ pub(super) fn write_prepared_files(root: PathBuf) {
             let started = Instant::now();
             match prepared_files::write(&root) {
                 Ok(()) => log::info!(
-                    "Horizon: wrote {} in {} ms",
+                    "Helium Launcher: wrote {} in {} ms",
                     prepared_files::FILE_NAME,
                     started.elapsed().as_millis()
                 ),
-                Err(e) => log::info!("Horizon: {} not written: {e}", prepared_files::FILE_NAME),
+                Err(e) => log::info!("Helium Launcher: {} not written: {e}", prepared_files::FILE_NAME),
             }
         });
     if let Err(e) = spawned {
         log::info!(
-            "Horizon: {} not written: {e}",
+            "Helium Launcher: {} not written: {e}",
             horizon_core::prepared_files::FILE_NAME
         );
     }

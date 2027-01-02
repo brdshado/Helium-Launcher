@@ -1508,7 +1508,7 @@ impl Game<'_> {
         if !events.is_empty()
             && let Err(e) = self.handle_mob_events(events)
         {
-            log::warn!("Horizon: piston landing: {e}");
+            log::warn!("Helium Launcher: piston landing: {e}");
         }
     }
 

@@ -864,7 +864,7 @@ impl Screen {
             }
         };
         let Some(target) = address.address.as_deref().and_then(connect_address) else {
-            log::warn!("Horizon: Realms gave no usable address to join");
+            log::warn!("Helium Launcher: Realms gave no usable address to join");
             // `GetServerDetailsTask`: the failure replaces the connecting screen.
             self.show_generic_error(crate::lang::get("mco.errorMessage.connectionFailure"));
             return Outcome::None;
@@ -915,7 +915,7 @@ impl Screen {
             Ok(()) => self.start_join_from(server, last),
             // Vanilla logs the failure and stays on the terms screen.
             Err(e) => {
-                log::warn!("Horizon: couldn't agree to the Realms terms: {}", e.text());
+                log::warn!("Helium Launcher: couldn't agree to the Realms terms: {}", e.text());
                 self.subscreen = SubScreen::Terms {
                     server,
                     last,

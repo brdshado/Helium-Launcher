@@ -496,11 +496,11 @@ impl Game<'_> {
             .iter()
             .position(|level| level.token == token && level.close_token == close)
         else {
-            log::warn!("Horizon: refused to close a transaction the seal does not end");
+            log::warn!("Helium Launcher: refused to close a transaction the seal does not end");
             return false;
         };
         if self.transactions.len() > at + 1 {
-            log::warn!("Horizon: aborted a transaction left open inside the one being closed");
+            log::warn!("Helium Launcher: aborted a transaction left open inside the one being closed");
         }
         while self.transactions.len() > at + 1 {
             self.close_storage_transaction(false);
@@ -1539,7 +1539,7 @@ impl Game<'_> {
     ) {
         if dimension != Some(self.dim) {
             log::warn!(
-                "Horizon: refused to commit block-entity effects from {:?} in {:?}",
+                "Helium Launcher: refused to commit block-entity effects from {:?} in {:?}",
                 dimension,
                 self.dim
             );
@@ -1568,7 +1568,7 @@ impl Game<'_> {
     fn root_commit(&mut self, level: Level) {
         if level.dimension != Some(self.dim) {
             log::warn!(
-                "Horizon: refused to root-commit transaction from {:?} in {:?}",
+                "Helium Launcher: refused to root-commit transaction from {:?} in {:?}",
                 level.dimension,
                 self.dim
             );
@@ -1605,7 +1605,7 @@ impl Game<'_> {
     ) {
         if dimension != Some(self.dim) {
             log::warn!(
-                "Horizon: refused to commit block effects from {:?} in {:?}",
+                "Helium Launcher: refused to commit block effects from {:?} in {:?}",
                 dimension,
                 self.dim
             );
@@ -1670,7 +1670,7 @@ impl Game<'_> {
     fn roll_back(&mut self, mut level: Level) {
         if level.dimension != Some(self.dim) {
             log::warn!(
-                "Horizon: refused to roll back transaction from {:?} in {:?}",
+                "Helium Launcher: refused to roll back transaction from {:?} in {:?}",
                 level.dimension,
                 self.dim
             );

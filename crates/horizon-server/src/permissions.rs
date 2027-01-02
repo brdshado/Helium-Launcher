@@ -198,7 +198,7 @@ pub fn prepare(dir: &Path, program: &Path, config: &Config, command: &mut Comman
             command.env(ENV, text);
         }
         Ok(None) => {}
-        Err(error) => eprintln!("Horizon: mod HTTP disabled: {error}"),
+        Err(error) => eprintln!("Helium Launcher: mod HTTP disabled: {error}"),
     }
 }
 
@@ -213,7 +213,7 @@ fn approved_policy(dir: &Path, config: &Config, program: &Path) -> Result<Option
         .keys()
         .any(|key| !store.state.web.contains_key(key))
     {
-        eprintln!("Horizon: optional mod web requests are blocked pending review. {REVIEW}");
+        eprintln!("Helium Launcher: optional mod web requests are blocked pending review. {REVIEW}");
     }
     review.policy(&store.state)
 }

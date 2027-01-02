@@ -4574,7 +4574,7 @@ impl Streaming {
             }
             let now = std::time::Instant::now();
             if now >= deadline {
-                log::warn!("Horizon: chunk generation did not finish before saving");
+                log::warn!("Helium Launcher: chunk generation did not finish before saving");
                 break;
             }
             // A short receive, so a crash or panic that lands while this
@@ -4923,7 +4923,7 @@ impl Streaming {
             {
                 if forced {
                     log::warn!(
-                        "Horizon: the forced chunk ({x}, {z}) did not generate; it stays unloaded"
+                        "Helium Launcher: the forced chunk ({x}, {z}) did not generate; it stays unloaded"
                     );
                 }
                 break;
@@ -4946,7 +4946,7 @@ impl Streaming {
             {
                 if forced {
                     log::warn!(
-                        "Horizon: the forced chunk ({x}, {z}) cannot progress; it stays unloaded"
+                        "Helium Launcher: the forced chunk ({x}, {z}) cannot progress; it stays unloaded"
                     );
                 }
                 break;

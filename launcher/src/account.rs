@@ -254,7 +254,7 @@ fn send_logging_to(
                 shown = hosts_file_card(service, &host);
                 logged += "; loopback";
             }
-            let _ = writeln!(log, "Horizon: {logged}");
+            let _ = writeln!(log, "Helium Launcher: {logged}");
             return Err(shown);
         }
     };
@@ -702,7 +702,7 @@ fn minecraft_login(
         "Xbox Live",
     )?;
     if let Some(code) = xsts.get("XErr").and_then(Value::as_u64) {
-        log_line(format_args!("Horizon: XSTS refused sign-in: XErr={code}"));
+        log_line(format_args!("Helium Launcher: XSTS refused sign-in: XErr={code}"));
         return Err(xsts_error(code));
     }
     let claims = xsts.pointer("/DisplayClaims/xui/0");
@@ -1245,7 +1245,7 @@ impl Bounded {
     ) -> Result<T, String> {
         let no_answer = || {
             let said = keyring_no_answer(self.wait);
-            log_line(format_args!("Horizon: {said}"));
+            log_line(format_args!("Helium Launcher: {said}"));
             Err(said)
         };
         {
@@ -3011,7 +3011,7 @@ fn launch_inner(
                     "Can't read {name}'s sign-in: {why}",
                     &[("name", &account.name), ("why", &why)],
                 );
-                log_line(format_args!("Horizon: {said}"));
+                log_line(format_args!("Helium Launcher: {said}"));
                 if plays {
                     pass.offline = Some(said.clone());
                 }
@@ -3418,7 +3418,7 @@ pub fn session_for_game(game_home: &Path) -> Result<GameSession, NoOwner> {
         pass.session.as_ref().map(|(a, _)| a.uuid.as_str()),
     );
     if let Err(e) = accounts.save_renewed() {
-        log_line(format_args!("Horizon: the accounts are not saved: {e}"));
+        log_line(format_args!("Helium Launcher: the accounts are not saved: {e}"));
     }
     Ok(session_file(game_home, pass, env))
 }
@@ -3437,7 +3437,7 @@ pub fn session_for_game_as(game_home: &Path, who: &str) -> Result<GameSession, S
         who,
     );
     if let Err(e) = accounts.save_renewed() {
-        log_line(format_args!("Horizon: the accounts are not saved: {e}"));
+        log_line(format_args!("Helium Launcher: the accounts are not saved: {e}"));
     }
     let pass = pass?;
     let env = split_sessions(
@@ -3446,7 +3446,7 @@ pub fn session_for_game_as(game_home: &Path, who: &str) -> Result<GameSession, S
         pass.session.as_ref().map(|(a, _)| a.uuid.as_str()),
     );
     if let Err(e) = accounts.save_renewed() {
-        log_line(format_args!("Horizon: the accounts are not saved: {e}"));
+        log_line(format_args!("Helium Launcher: the accounts are not saved: {e}"));
     }
     Ok(session_file(game_home, pass, env))
 }
@@ -3609,7 +3609,7 @@ fn account_sessions_until(
         if let (true, Some(text)) = (after != before, after) {
             if let Err(e) = store.set(&uuid, &text) {
                 let said = unsaved_notice(&partner_name, &e.to_string());
-                log_line(format_args!("Horizon: {said}"));
+                log_line(format_args!("Helium Launcher: {said}"));
                 note_unsaved(said);
             }
         }
@@ -3649,7 +3649,7 @@ pub fn java_player() -> Result<crate::java_launch::Player, String> {
         &mut accounts,
     );
     if let Err(e) = accounts.save_renewed() {
-        log_line(format_args!("Horizon: the accounts are not saved: {e}"));
+        log_line(format_args!("Helium Launcher: the accounts are not saved: {e}"));
     }
     player
 }

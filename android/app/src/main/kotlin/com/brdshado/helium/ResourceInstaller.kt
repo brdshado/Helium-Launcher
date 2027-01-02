@@ -19,6 +19,12 @@ data class InstallProgress(
     val detail: String,
 )
 
+data class CrashReportInfo(
+    val marker: String,
+    val summary: String,
+    val fullDiagnostics: String,
+)
+
 object ResourceInstaller {
     private const val MANIFEST_URL =
         "https://github.com/brdshado/Helium-Launcher/releases/download/resources-v2/26.4.1.json"
@@ -77,12 +83,107 @@ object ResourceInstaller {
         File(filesDir, "android-launch-args.txt").writeText(args.joinToString("\n"), Charsets.UTF_8)
     }
 
-    fun readLatestLog(filesDir: File, maxChars: Int = 8000): String {
-        val logFile = File(homeDir(filesDir), "logs/latest.log")
-        if (!logFile.isFile) {
+    fun markGameLaunch(filesDir: File) {
+        val home = homeDir(filesDir).apply { mkdirs() }
+        File(home, ".game-launching").writeText(System.currentTimeMillis().toString(), Charsets.UTF_8)
+    }
+
+    fun acknowledgeCrash(filesDir: File, marker: String) {
+        val home = homeDir(filesDir).apply { mkdirs() }
+        File(home, ".last-seen-crash").writeText(marker, Charsets.UTF_8)
+    }
+
+    fun detectUnseenCrash(filesDir: File, maxChars: Int = 12000): CrashReportInfo? {
+        val home = homeDir(filesDir)
+        val seenMarker = File(home, ".last-seen-crash")
+            .takeIf { it.isFile }
+            ?.readText(Charsets.UTF_8)
+            ?.trim()
+        val launchTime = File(home, ".game-launching")
+            .takeIf { it.isFile }
+            ?.readText(Charsets.UTF_8)
+            ?.trim()
+            ?.toLongOrNull() ?: 0L
+
+        val newestCrash = File(home, "crash-reports")
+            .takeIf { it.isDirectory }
+            ?.listFiles { f -> f.isFile && f.name.endsWith(".txt") }
+            ?.maxByOrNull { it.lastModified() }
+
+        if (newestCrash != null) {
+            val marker = "crash:${newestCrash.name}:${newestCrash.lastModified()}"
+            if (marker != seenMarker && (launchTime == 0L || newestCrash.lastModified() >= launchTime - 2000L)) {
+                val crashText = newestCrash.readText(Charsets.UTF_8)
+                val logTail = readLatestLog(filesDir, 4000)
+                val combined = buildString {
+                    append("=== Crash Report: ${newestCrash.name} ===\n")
+                    append(crashText.take(maxChars))
+                    if (logTail != "No game log yet.") {
+                        append("\n\n=== Latest Log ===\n")
+                        append(logTail)
+                    }
+                }
+                val summary = crashText.lines()
+                    .firstOrNull { it.startsWith("Description:") || it.startsWith("panicked at") || it.contains("Error", ignoreCase = true) }
+                    ?: "The game closed unexpectedly (${newestCrash.name})."
+                return CrashReportInfo(marker, summary, combined)
+            }
+        }
+
+        val androidCrash = File(home, "android-crash.txt")
+        if (androidCrash.isFile) {
+            val marker = "android:${androidCrash.lastModified()}"
+            if (marker != seenMarker) {
+                val text = androidCrash.readText(Charsets.UTF_8)
+                val logTail = readLatestLog(filesDir, 4000)
+                val combined = "=== Android Crash ===\n$text\n\n=== Latest Log ===\n$logTail"
+                val summary = text.lines().firstOrNull { it.isNotBlank() } ?: "Android game process crashed."
+                return CrashReportInfo(marker, summary, combined.takeLast(maxChars))
+            }
+        }
+
+        val logFile = File(home, "logs/latest.log")
+        if (logFile.isFile && launchTime > 0L && logFile.lastModified() >= launchTime - 2000L) {
+            val text = logFile.readText(Charsets.UTF_8)
+            val hasFatal = text.contains("panicked at", ignoreCase = true) ||
+                text.contains("[ERROR]", ignoreCase = true) ||
+                text.contains("FATAL", ignoreCase = true)
+            if (hasFatal) {
+                val marker = "log:${logFile.lastModified()}"
+                if (marker != seenMarker) {
+                    val summary = text.lines()
+                        .lastOrNull { it.contains("panicked at", true) || it.contains("[ERROR]", true) || it.contains("FATAL", true) }
+                        ?: "Game exited with errors."
+                    return CrashReportInfo(marker, summary, readLatestLog(filesDir, maxChars))
+                }
+            }
+        }
+        return null
+    }
+
+    fun readLatestLog(filesDir: File, maxChars: Int = 12000): String {
+        val home = homeDir(filesDir)
+        val logFile = File(home, "logs/latest.log")
+        val newestCrash = File(home, "crash-reports")
+            .takeIf { it.isDirectory }
+            ?.listFiles { f -> f.isFile && f.name.endsWith(".txt") }
+            ?.maxByOrNull { it.lastModified() }
+        val androidCrash = File(home, "android-crash.txt").takeIf { it.isFile }
+
+        val parts = mutableListOf<String>()
+        if (androidCrash != null) {
+            parts.add("=== Android Crash ===\n" + androidCrash.readText(Charsets.UTF_8))
+        }
+        if (newestCrash != null) {
+            parts.add("=== Latest Crash Report (${newestCrash.name}) ===\n" + newestCrash.readText(Charsets.UTF_8))
+        }
+        if (logFile.isFile) {
+            parts.add("=== Latest Game Log ===\n" + logFile.readText(Charsets.UTF_8))
+        }
+        if (parts.isEmpty()) {
             return "No game log yet."
         }
-        val text = logFile.readText(Charsets.UTF_8)
+        val text = parts.joinToString("\n\n")
         return if (text.length > maxChars) {
             "…\n" + text.takeLast(maxChars)
         } else {

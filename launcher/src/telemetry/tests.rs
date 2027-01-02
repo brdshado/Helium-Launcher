@@ -56,7 +56,7 @@ fn the_example_shows_every_hardware_field() {
 
 #[test]
 fn a_copied_crash_report_keeps_diagnostics_and_hides_private_details() {
-    let report = "---- Horizon Crash Report ----\n\
+    let report = "---- Helium Launcher Crash Report ----\n\
             Description: Render thread failed\n\
             -- System Details --\n\
             Details:\n\tServer: private.example.invalid:25565\n\tGraphics: Fixture GPU\n\tPlayer: FixturePlayer\n\
@@ -66,7 +66,7 @@ fn a_copied_crash_report_keeps_diagnostics_and_hides_private_details() {
 
     assert_eq!(
         report_log(report, &Scrubber::bare().term("FixturePlayer")),
-        "---- Horizon Crash Report ----\n\
+        "---- Helium Launcher Crash Report ----\n\
              Description: Render thread failed\n\
              -- System Details --\n\
              Details:\n\tServer: <server>\n\tGraphics: Fixture GPU\n\tPlayer: <private>\n\

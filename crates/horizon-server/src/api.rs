@@ -2203,7 +2203,7 @@ mod tests {
         .unwrap();
         std::fs::write(
             dir.join("crash-reports/crash-2026-11-02_10.00.00-server.txt"),
-            "---- Horizon Crash Report ----\nOutOfMemory",
+            "---- Helium Launcher Crash Report ----\nOutOfMemory",
         )
         .unwrap();
         std::fs::write(dir.join("crash-reports/notes.log"), "skipped").unwrap();

@@ -277,7 +277,7 @@ impl Game<'_> {
         )
         .map(|bobby| {
             log::info!(
-                "Horizon: far terrain also reads Bobby's chunks of {}",
+                "Helium Launcher: far terrain also reads Bobby's chunks of {}",
                 remote.level
             );
             let registry = self.pack.assets.registry;
@@ -427,7 +427,7 @@ impl Game<'_> {
     /// studio replay's next step. Client work; nothing here simulates.
     fn poll_network(&mut self) {
         if let Err(e) = horizon_client::spans::time("poll_remote", || self.poll_remote()) {
-            log::warn!("Horizon: {e}");
+            log::warn!("Helium Launcher: {e}");
         }
         if self.export.is_none()
             && let Err(e) = self.advance_studio_replay()
@@ -816,7 +816,7 @@ impl Game<'_> {
         if let Err(e) = &saved
             && !e.is::<horizon_client::save::StorageFailed>()
         {
-            log::warn!("Horizon: keeping dirty chunks after a failed unload save: {e}");
+            log::warn!("Helium Launcher: keeping dirty chunks after a failed unload save: {e}");
         }
         let ok = saved.is_ok() && !rejected;
         if let Some(census) = &mut census {

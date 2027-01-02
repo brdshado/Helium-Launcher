@@ -641,7 +641,7 @@ fn listing_in<T>(
         };
         match forget_missing() {
             Ok(current) => (store, own) = current,
-            Err(e) => eprintln!("Horizon: instances.json is not saved: {e}"),
+            Err(e) => eprintln!("Helium Launcher: instances.json is not saved: {e}"),
         }
     }
     let details = summary(&store);
@@ -661,7 +661,7 @@ fn listing_in<T>(
         match restore() {
             Ok(restored) => return restored,
             Err(e) => {
-                eprintln!("Horizon: instances.json is not saved: {e}");
+                eprintln!("Helium Launcher: instances.json is not saved: {e}");
                 // A failed save can still have replaced the file.
                 if let Ok(saved) = Store::load(data) {
                     return (list, summary(&saved));

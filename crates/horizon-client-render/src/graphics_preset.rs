@@ -203,6 +203,8 @@ pub fn apply_first_launch_tier(tier: HardwareTier, s: &mut Settings) {
         HardwareTier::UltraLowLegacyGl => {
             apply_preset(Preset::FullPerformance, s);
             s.horizon.resolution_scale = 75;
+            s.horizon.texture_budget_mib = 256;
+            s.horizon.pbr_budget_mib = 64;
             s.render_distance = 6;
             s.simulation_distance = 5;
         }

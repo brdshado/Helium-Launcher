@@ -7,9 +7,26 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
 
 class HeliumGameActivity : NativeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val home = File(filesDir, "home").apply { mkdirs() }
+                val sw = StringWriter()
+                throwable.printStackTrace(PrintWriter(sw))
+                File(home, "android-crash.txt").writeText(
+                    "Thread: ${thread.name}\n$sw",
+                    Charsets.UTF_8,
+                )
+            } catch (_: Throwable) {
+            }
+            previousHandler?.uncaughtException(thread, throwable)
+        }
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =

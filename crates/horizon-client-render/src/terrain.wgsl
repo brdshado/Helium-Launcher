@@ -282,19 +282,25 @@ struct TerrainWire {
     @location(2) c: vec4<f32>,
     // `height` (read only by `fs_solid_mirror`, so other fragment shaders can drop this location).
     @location(3) d: f32,
-    // `layer`, `emission`, `fade` and `emissive_layer`.
-    @location(4) @interpolate(flat) e: vec4<u32>,
+    // `layer`, `emission`, `fade` and `emissive_layer` as separate scalar flat locations:
+    // packing them into `vec4<u32>` triggers a GLSL link error (`Type mismatch between variable
+    // "_vs2fs_location4" matched by location "4"`) on older OpenGL drivers (e.g. NVIDIA 369.09)
+    // when fragment stages like `fs_translucent` only read `layer`.
+    @location(4) @interpolate(flat) layer: u32,
+    @location(5) @interpolate(flat) emission: u32,
+    @location(6) @interpolate(flat) fade: u32,
+    @location(7) @interpolate(flat) emissive_layer: u32,
 }
 // Construct both stage records directly. Naga decorates their fields with Offset,
 // forbidden on function-local variables in SPIR-V 1.5+ (gfx-rs/wgpu#7696).
 fn to_wire(o: TerrainOut) -> TerrainWire {
     return TerrainWire(o.clip, o.color, vec4(o.local, o.visibility),
         vec4(o.uv, o.spherical, o.cylindrical), o.height,
-        vec4(o.layer, o.emission, o.fade, o.emissive_layer));
+        o.layer, o.emission, o.fade, o.emissive_layer);
 }
 fn from_wire(w: TerrainWire) -> TerrainOut {
-    return TerrainOut(w.clip, w.c.xy, w.e.x, w.a, w.c.z, w.c.w, w.e.y, w.e.z,
-        w.b.xyz, w.b.w, w.d, w.e.w);
+    return TerrainOut(w.clip, w.c.xy, w.layer, w.a, w.c.z, w.c.w, w.emission, w.fade,
+        w.b.xyz, w.b.w, w.d, w.emissive_layer);
 }
 // Whether a fading tile or section leaves this pixel out (gfx/lod.rs's
 // `fade_code`, `fade_out_code`). It fades in, or out, chunk by chunk: each

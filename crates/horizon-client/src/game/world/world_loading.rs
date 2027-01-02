@@ -56,7 +56,7 @@ fn fall_back_to_level_dat_old_without_asking(
     folder: &str,
 ) {
     if role.is_dedicated_server() && horizon_client::save::fall_back_to_level_dat_old(save_root) {
-        log::warn!("Horizon: level.dat of \"{folder}\" did not read; level.dat_old took its place");
+        log::warn!("Helium Launcher: level.dat of \"{folder}\" did not read; level.dat_old took its place");
     }
 }
 
@@ -418,7 +418,7 @@ impl WorldRequest {
         if let Some(migration) = migration {
             migration.apply(&save_root, &mut level)?;
             log::info!(
-                "Horizon: {folder} was made under the offline profile and its owner moved to the account's UUID"
+                "Helium Launcher: {folder} was made under the offline profile and its owner moved to the account's UUID"
             );
         }
         // `MinecraftServer.saveAllChunks` names the profile's own file on every save
@@ -776,7 +776,7 @@ pub(super) fn preload_world_data(
                 });
             match spawned {
                 Ok(thread) => *preload = Preload::Started { thread, left: None },
-                Err(e) => log::warn!("Horizon: world data preload: {e}"),
+                Err(e) => log::warn!("Helium Launcher: world data preload: {e}"),
             }
         }
         Preload::Idle => {}
@@ -790,7 +790,7 @@ pub(super) fn preload_world_data(
                 super::lan::sync::forget_server_sources();
                 horizon_threads::release_free_memory();
                 *preload = Preload::Idle;
-                log::info!("Horizon: preloaded world data dropped, no world opened");
+                log::info!("Helium Launcher: preloaded world data dropped, no world opened");
             }
         }
     }
@@ -880,7 +880,7 @@ pub(super) fn preload_launch_world(
                             );
                         });
                     if let Err(e) = features {
-                        log::warn!("Horizon: world features preload: {e}");
+                        log::warn!("Helium Launcher: world features preload: {e}");
                     }
                     // A new world has no settings yet: a dedicated server's are made from its
                     // `level-type`.
@@ -917,13 +917,13 @@ pub(super) fn preload_launch_world(
                 item_data.defaults(),
             );
             log::info!(
-                "Horizon: world data preloaded for the launch's world in {} ms",
+                "Helium Launcher: world data preloaded for the launch's world in {} ms",
                 started.elapsed().as_millis()
             );
         });
     match spawned {
         Ok(thread) => *preload = Preload::Started { thread, left: None },
-        Err(e) => log::warn!("Horizon: world data preload: {e}"),
+        Err(e) => log::warn!("Helium Launcher: world data preload: {e}"),
     }
 }
 
@@ -970,7 +970,7 @@ pub(super) fn preload_server_loot(resources: &std::path::Path, item_data: &Arc<I
             );
         });
     if let Err(e) = spawned {
-        log::warn!("Horizon: loot preload: {e}");
+        log::warn!("Helium Launcher: loot preload: {e}");
     }
 }
 
@@ -1064,7 +1064,7 @@ fn world_worldgen_overrides(
     let (overrides, warnings) =
         worldgen_overrides_of(world_root, resources, biomes, enabled_features, additional);
     for warning in warnings {
-        log::warn!("Horizon: data pack worldgen: {warning}");
+        log::warn!("Helium Launcher: data pack worldgen: {warning}");
     }
     overrides
 }
@@ -1271,7 +1271,7 @@ pub(super) fn shapes_of(
         match shape {
             Some(shape) => *shapes.get_mut(level) = shape,
             None => log::warn!(
-                "Horizon: data pack worldgen: the dimension type of {level} is not one the \
+                "Helium Launcher: data pack worldgen: the dimension type of {level} is not one the \
                  game accepts; the level keeps the vanilla build height"
             ),
         }
@@ -1292,7 +1292,7 @@ pub(super) fn shapes_of(
             });
             if shape.is_none() {
                 log::warn!(
-                    "Horizon: data pack worldgen: the dimension type of {level} is not one the \
+                    "Helium Launcher: data pack worldgen: the dimension type of {level} is not one the \
                      game accepts; the level is left out"
                 );
             }
@@ -1348,7 +1348,7 @@ fn set_level_types(
                 });
                 facts.extend(LevelKey::parse(level).ok().zip(vanilla));
                 log::warn!(
-                    "Horizon: data pack worldgen: the dimension type of {level} sets a field the game                  refuses ({why}); the level keeps the type it would have without it"
+                    "Helium Launcher: data pack worldgen: the dimension type of {level} sets a field the game                  refuses ({why}); the level keeps the type it would have without it"
                 );
             }
             None => {}
@@ -1641,7 +1641,7 @@ pub(super) fn make_streaming(
         // Migrate before any chunk reader can cache the old block entities. A side file it
         // can't read stays where it is and costs only its old exits: the End still opens.
         if let Err(e) = save.migrate_end_gateway_exits() {
-            log::warn!("Horizon: End gateway exits not migrated: {e}");
+            log::warn!("Helium Launcher: End gateway exits not migrated: {e}");
         }
     }
     let worldgen_dir = options.resources.join("worldgen");
@@ -1745,7 +1745,7 @@ pub(super) fn make_streaming(
                 return Err(e);
             }
             Err(e) => {
-                log::warn!("Horizon: the superflat structures and features are unavailable: {e}");
+                log::warn!("Helium Launcher: the superflat structures and features are unavailable: {e}");
                 None
             }
         }
@@ -2463,7 +2463,7 @@ mod tests {
         let warnings = || -> Vec<String> {
             horizon_client::logging::recent_lines()
                 .into_iter()
-                .filter(|line| line.contains("Horizon: mod "))
+                .filter(|line| line.contains("Helium Launcher: mod "))
                 .collect()
         };
         let heard = Arc::new(Mutex::new(Vec::new()));
@@ -2512,7 +2512,7 @@ mod tests {
                     );
                     assert!(
                         lines.iter().any(|line| line.contains(
-                            "Horizon: mod gone was 0.5.0 when the world was saved, now missing"
+                            "Helium Launcher: mod gone was 0.5.0 when the world was saved, now missing"
                         )),
                         "{lines:?}"
                     );

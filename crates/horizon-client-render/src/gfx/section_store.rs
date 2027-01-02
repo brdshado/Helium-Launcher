@@ -1289,7 +1289,7 @@ impl Renderer {
             return;
         }
         log::info!(
-            "Horizon: compact solid terrain {}",
+            "Helium Launcher: compact solid terrain {}",
             if want { "on" } else { "off" }
         );
         self.packed_quads = want;

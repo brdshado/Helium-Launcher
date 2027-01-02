@@ -75,6 +75,7 @@ impl Launcher {
             .px(px(28.))
             .pt(px(26.))
             .pb(px(14.))
+            .child(crate::widgets::wordmark(28., !ui::light(), &t).mb(px(6.)))
             .child(
                 div()
                     .font_family(horizon_theme::glass::DISPLAY_FONT)

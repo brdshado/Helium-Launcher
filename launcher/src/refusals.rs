@@ -142,7 +142,7 @@ fn panicked_at(line: &str) -> Option<&str> {
 /// after them is; a device it recovered or a texture it went without are other lines.
 fn gpu_cause(last: &[&str]) -> Option<String> {
     let found = last.iter().enumerate().find(|(at, line)| {
-        line.contains("Horizon: the graphics device was lost ")
+        line.contains("Helium Launcher: the graphics device was lost ")
             || (**line == "wgpu error: Out of Memory"
                 && (last.get(at + 1)).is_some_and(|before| panicked_at(before).is_some()))
     });
@@ -175,7 +175,7 @@ fn cause(last: &[&str], code: Option<i32>) -> Option<String> {
         }
         let says = FATAL.iter().any(|words| line.contains(words))
             || crate::backend::crash_needs_prepare(line)
-            || (code == Some(USAGE) && line.starts_with("Horizon: "));
+            || (code == Some(USAGE) && line.starts_with("Helium Launcher: "));
         says.then(|| (*line).into())
     })
 }
@@ -472,10 +472,10 @@ mod tests {
         };
         // The report in #23275: a harmless notice was the last line before an access violation.
         let notice =
-            "Horizon: minecraft:ambient_entity_effect: no such vanilla particle in this version";
+            "Helium Launcher: minecraft:ambient_entity_effect: no such vanilla particle in this version";
         let native = "Exited with exit code: 0xc0000005";
         assert_eq!(
-            text(native, Some(0xC000_0005_u32 as i32), &["Horizon: first frame", notice, ""]),
+            text(native, Some(0xC000_0005_u32 as i32), &["Helium Launcher: first frame", notice, ""]),
             "The game closed unexpectedly: Exited with exit code: 0xc0000005. Its log may say more."
         );
         // A panic is, with the message under its place and lines printed after it.
@@ -509,7 +509,7 @@ mod tests {
             own
         );
         // A start the game refuses says why, and exits with its own code for it.
-        let refused = "Horizon: unknown option --wrold";
+        let refused = "Helium Launcher: unknown option --wrold";
         assert_eq!(
             text("Exited with exit code: 2", Some(2), &[refused]),
             format!("Exited with exit code: 2: {refused}")
@@ -533,12 +533,12 @@ mod tests {
             )
         };
         // #23086: lost, recovered, lost again.
-        let warned = "Horizon renderer: the graphics device was lost (Unknown: Device is lost)";
-        let ended = "Horizon: the graphics device was lost again after recovery";
+        let warned = "Helium Launcher renderer: the graphics device was lost (Unknown: Device is lost)";
+        let ended = "Helium Launcher: the graphics device was lost again after recovery";
         assert_eq!(
             text(&[
                 warned,
-                "Horizon: rebuilding the renderer after graphics device loss",
+                "Helium Launcher: rebuilding the renderer after graphics device loss",
                 warned,
                 ended
             ]),
@@ -554,7 +554,7 @@ mod tests {
         assert_eq!(text(&lines), format!("Exited with exit code: 1: {full}"));
         // A device the game recovered, and a pack it turned off (#20466), didn't end it.
         let pack = "shader pack Glow: turned off: panicked at wgpu-30.0.1/src/backend/wgpu_core.rs:1637:26:";
-        let survived = text(&[warned, pack, full, "Horizon: saved the world"]);
+        let survived = text(&[warned, pack, full, "Helium Launcher: saved the world"]);
         assert!(survived.contains("closed unexpectedly"), "{survived}");
     }
 
@@ -565,7 +565,7 @@ mod tests {
             crash_text(
                 &ExitError::LeasesRefused(refused.into()),
                 Some(78),
-                ["", "Horizon: the folder is busy"].into_iter()
+                ["", "Helium Launcher: the folder is busy"].into_iter()
             ),
             format!("{refused} Horizon: the folder is busy")
         );

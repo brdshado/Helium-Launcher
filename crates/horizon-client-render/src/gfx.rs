@@ -833,7 +833,7 @@ fn shader_loop_proofs() {
         if std::env::var("HORIZON_SHADER_LOOP_PROOFS").as_deref() == Ok("0") {
             naga::back::bounded_loop::set_enabled(false);
             log::info!(
-                "Horizon renderer: HORIZON_SHADER_LOOP_PROOFS=0: every shader loop keeps wgpu's bound"
+                "Helium Launcher renderer: HORIZON_SHADER_LOOP_PROOFS=0: every shader loop keeps wgpu's bound"
             );
         }
     });
@@ -2999,7 +2999,7 @@ pub(crate) fn await_adapter() {
         // No renderer is coming: later loads must not each wait this out again.
         wait.expected = false;
         log::warn!(
-            "Horizon: no renderer reported its GPU within {} s; block textures are planned \
+            "Helium Launcher: no renderer reported its GPU within {} s; block textures are planned \
              for the {SPRITE_ARRAYS} sprite arrays every GPU binds",
             ADAPTER_WAIT_LIMIT.as_secs()
         );
@@ -3588,7 +3588,7 @@ pub use device::*;
 /// only sign of where the game stopped. The log file is written unbuffered;
 /// the flush is for loggers that buffer.
 fn startup_step(step: std::fmt::Arguments) {
-    log::info!("Horizon renderer: {step}");
+    log::info!("Helium Launcher renderer: {step}");
     log::logger().flush();
 }
 /// How far the first frame on a new device got, for `startup_step`.
@@ -3834,7 +3834,7 @@ impl Renderer {
             let hdr_output = hdr::output(&caps);
             if previous.is_none() {
                 log::info!(
-                    "Horizon renderer: HDR output {}",
+                    "Helium Launcher renderer: HDR output {}",
                     hdr_output.map_or("not offered by this display", hdr::Output::name)
                 );
             }
@@ -3876,7 +3876,7 @@ impl Renderer {
                 && previous.is_none()
             {
                 log::info!(
-                    "Horizon renderer: HDR output {} offscreen (HORIZON_HDR_OUTPUT)",
+                    "Helium Launcher renderer: HDR output {} offscreen (HORIZON_HDR_OUTPUT)",
                     output.name()
                 );
             }
@@ -3888,7 +3888,7 @@ impl Renderer {
         let float_ok = draws_frame(adapter.get_texture_format_features(LINEAR_FRAME));
         if request.linear_pack && !float_ok {
             log::warn!(
-                "Horizon renderer: the device can't draw a float frame; the shader API 0.2 pack runs on the 8-bit one"
+                "Helium Launcher renderer: the device can't draw a float frame; the shader API 0.2 pack runs on the 8-bit one"
             );
         }
         let frame_gen_supported = frame_gen::FrameGen::supported(&adapter, &device);
@@ -3950,7 +3950,7 @@ impl Renderer {
         let vf = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let sprite_arrays = layers.div_ceil(split).max(1);
         if sprite_arrays > 1 {
-            log::info!("Horizon: {layers} block textures in {sprite_arrays} arrays");
+            log::info!("Helium Launcher: {layers} block textures in {sprite_arrays} arrays");
         }
         let sprite_constants = [
             ("SPRITE_ARRAYS", f64::from(sprite_arrays)),
@@ -5878,7 +5878,7 @@ impl Renderer {
             .filter(|_| visbuffer::wanted(&device))
             .map(|f| {
                 log::info!(
-                    "Horizon: solid terrain through a visibility buffer (HORIZON_VISBUFFER)"
+                    "Helium Launcher: solid terrain through a visibility buffer (HORIZON_VISBUFFER)"
                 );
                 visbuffer::Visbuffer::new(
                     &device,
@@ -6032,7 +6032,7 @@ impl Renderer {
         reuse.finish(generation);
         if previous.is_some() {
             log::info!(
-                "Horizon renderer: rebuilt on the same device ({} shader modules, layouts and pipelines kept)",
+                "Helium Launcher renderer: rebuilt on the same device ({} shader modules, layouts and pipelines kept)",
                 reuse.len()
             );
         }
@@ -6773,7 +6773,7 @@ impl Renderer {
         self.given_up += 1;
         if self.given_up >= GIVEN_UP_LIMIT {
             panic!(
-                "Horizon renderer: video memory is full: {GIVEN_UP_LIMIT} frames in a row could                  not be drawn (#13624)"
+                "Helium Launcher renderer: video memory is full: {GIVEN_UP_LIMIT} frames in a row could                  not be drawn (#13624)"
             );
         }
     }
@@ -6991,7 +6991,7 @@ impl Renderer {
         );
         if let Err(e) = &configured {
             log::warn!(
-                "Horizon renderer: the new window surface did not configure ({e}); retrying"
+                "Helium Launcher renderer: the new window surface did not configure ({e}); retrying"
             );
             self.surface_unconfigured = true;
         } else {
@@ -7492,7 +7492,7 @@ impl Renderer {
         );
         self.configure_failed = configured.is_err();
         if let Err(e) = configured {
-            log::warn!("Horizon renderer: the window surface did not configure ({e})");
+            log::warn!("Helium Launcher renderer: the window surface did not configure ({e})");
             self.frame_gen.refused = true;
             self.surface_refused();
         } else if cfg!(windows) {
@@ -8155,7 +8155,7 @@ impl Renderer {
         // The shader finds a layer's array as layer / layers: every array but the last full.
         if size * n > self.device.limits().max_texture_dimension_2d || layers != self.sprite_split {
             log::warn!(
-                "Horizon: the LabPBR maps' {n} arrays of {size} px don't stack on this device; native shader packs see the first {layers} layers' maps"
+                "Helium Launcher: the LabPBR maps' {n} arrays of {size} px don't stack on this device; native shader packs see the first {layers} layers' maps"
             );
             return arrays.first().cloned();
         }
@@ -8216,12 +8216,12 @@ impl Renderer {
         self.queue.submit([encoder.finish()]);
         if let Some(e) = checks.pop() {
             log::warn!(
-                "Horizon: the LabPBR maps' {n} arrays of {size} px didn't stack on this device ({e}); native shader packs see the first {layers} layers' maps"
+                "Helium Launcher: the LabPBR maps' {n} arrays of {size} px didn't stack on this device ({e}); native shader packs see the first {layers} layers' maps"
             );
             return arrays.first().cloned();
         }
         log::info!(
-            "Horizon: LabPBR maps stacked for native shader packs: {n} arrays of {layers} layers at {size} px"
+            "Helium Launcher: LabPBR maps stacked for native shader packs: {n} arrays of {layers} layers at {size} px"
         );
         self.native_pbr_maps = Some(stacked.clone());
         Some(stacked)
@@ -8471,7 +8471,7 @@ impl Renderer {
         let depth = Self::depth(&self.device, &config);
         if let Some(e) = checks.pop() {
             log::warn!(
-                "Horizon renderer: no memory for a {}x{} screenshot ({e}); trying half the size",
+                "Helium Launcher renderer: no memory for a {}x{} screenshot ({e}); trying half the size",
                 size[0],
                 size[1]
             );
@@ -8637,7 +8637,7 @@ impl Renderer {
             if let Some(reason) = reason
                 && self.frame_gen.logged_refusal.as_deref() != Some(reason)
             {
-                log::info!("Horizon renderer: frame generation off while enabled ({reason})");
+                log::info!("Helium Launcher renderer: frame generation off while enabled ({reason})");
                 self.frame_gen.logged_refusal = Some(reason.to_owned());
             }
         }
@@ -9337,7 +9337,7 @@ impl Renderer {
             gpu_frame = prepared == gpu_culling::Prepared::Gpu;
             if prepared == gpu_culling::Prepared::OutOfMemory {
                 log::warn!(
-                    "Horizon renderer: GPU culling off until the next start: its buffers do not fit in video memory"
+                    "Helium Launcher renderer: GPU culling off until the next start: its buffers do not fit in video memory"
                 );
                 self.offer_gpu_culling(crate::graphics::GpuCullingOffer::OutOfMemory);
                 let _ = self.set_gpu_culling(false);
@@ -14668,7 +14668,7 @@ impl Renderer {
             // Out of memory on the way: the PNG would be black; taken again at half the size.
             if let Some(e) = failed {
                 log::warn!(
-                    "Horizon renderer: a {}x{} screenshot failed ({e}); trying half the size",
+                    "Helium Launcher renderer: a {}x{} screenshot failed ({e}); trying half the size",
                     self.config.width,
                     self.config.height
                 );
@@ -14714,7 +14714,7 @@ impl Renderer {
                 && let Some(marker) = self.hdr_marker.take()
             {
                 let _ = std::fs::remove_file(marker);
-                log::info!("Horizon renderer: HDR output presented its first frame");
+                log::info!("Helium Launcher renderer: HDR output presented its first frame");
             }
             if reconfigure {
                 self.configure_surface();
@@ -15592,7 +15592,7 @@ fn texture_within_limit(label: &str, width: u32, height: u32, limit: u32) -> boo
         true
     } else {
         log::warn!(
-            "Horizon: {label} texture {width}x{height} exceeds device limit {limit}px or is empty; using 1x1 fallback"
+            "Helium Launcher: {label} texture {width}x{height} exceeds device limit {limit}px or is empty; using 1x1 fallback"
         );
         false
     }

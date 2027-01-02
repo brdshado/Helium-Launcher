@@ -66,7 +66,7 @@ fn commit(
         return candidate;
     };
     log::warn!(
-        "Horizon renderer: {} could not be presented ({e}); keeping {}",
+        "Helium Launcher renderer: {} could not be presented ({e}); keeping {}",
         name(candidate.encoding),
         name(applied.encoding)
     );
@@ -75,7 +75,7 @@ fn commit(
         return kept;
     }
     log::warn!(
-        "Horizon renderer: {} no longer presents; SDR",
+        "Helium Launcher renderer: {} no longer presents; SDR",
         name(kept.encoding)
     );
     target.present_sdr();
@@ -147,11 +147,11 @@ fn auto_grace(
         && raw.hdr != Some(true);
     if !lost {
         if since.take().is_some() && raw.hdr == Some(true) {
-            log::info!("Horizon renderer: the display reports HDR again; HDR stays on");
+            log::info!("Helium Launcher renderer: the display reports HDR again; HDR stays on");
         }
     } else if since.is_none() {
         log::info!(
-            "Horizon renderer: the display stopped reporting HDR; Auto keeps it on for {} ms",
+            "Helium Launcher renderer: the display stopped reporting HDR; Auto keeps it on for {} ms",
             AUTO_OFF_DELAY.as_millis()
         );
         *since = Some(now);
@@ -470,7 +470,7 @@ impl Renderer {
         self.display_fresh = true;
         let applied = self.output;
         self.output = refused(applied, offered, || {
-            log::info!("Horizon renderer: the window surface offers no HDR now; SDR");
+            log::info!("Helium Launcher renderer: the window surface offers no HDR now; SDR");
             self.present_sdr();
         });
     }
@@ -557,11 +557,11 @@ impl Renderer {
         if next.encoding != applied.encoding {
             match next.encoding {
                 Some(output) => log::info!(
-                    "Horizon renderer: HDR on: {} ({:?}), {paper_white}/{peak} nits",
+                    "Helium Launcher renderer: HDR on: {} ({:?}), {paper_white}/{peak} nits",
                     output.name(),
                     output.format()
                 ),
-                None => log::info!("Horizon renderer: HDR off"),
+                None => log::info!("Helium Launcher renderer: HDR off"),
             }
             self.measure_emission();
         }

@@ -269,7 +269,7 @@ impl Replacements {
                 .filter(|(id, to)| {
                     let known = known.contains(to.as_str());
                     if !known {
-                        log::warn!("Horizon: {id}: without_mod: there is no {kind} {to}");
+                        log::warn!("Helium Launcher: {id}: without_mod: there is no {kind} {to}");
                     }
                     known
                 })
@@ -643,7 +643,7 @@ pub fn horizon_records(root: &Tag) -> HorizonRecords {
         Some(tag) => match text(Some(tag)) {
             Some(commit) if !commit.is_empty() => Some(commit),
             _ => {
-                log::warn!("Horizon: level.dat's {COMPOUND}.{BUILD_COMMIT} is malformed; ignored");
+                log::warn!("Helium Launcher: level.dat's {COMPOUND}.{BUILD_COMMIT} is malformed; ignored");
                 None
             }
         },

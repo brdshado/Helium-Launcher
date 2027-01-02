@@ -625,7 +625,7 @@ impl Game<'_> {
         if side.is_none() {
             self.join_remote_server(options);
         }
-        log::info!("Horizon: profiling the client to {}", path.display());
+        log::info!("Helium Launcher: profiling the client to {}", path.display());
         Ok(Started {
             ok: true,
             sides: [
@@ -695,7 +695,7 @@ impl Game<'_> {
         let handoff = live.clone();
         let posted = integrated.post(move |g| {
             if let Err(e) = g.start_server_capture(Target::Join(join), handoff) {
-                log::warn!("Horizon: the server thread is not captured: {e}");
+                log::warn!("Helium Launcher: the server thread is not captured: {e}");
             }
         });
         if posted {
@@ -969,7 +969,7 @@ impl Game<'_> {
                 }
                 (Job::Share, Ok(url)) => {
                     self.profiler_done(Working::Uploading);
-                    log::info!("Horizon: shared performance capture: {url}");
+                    log::info!("Helium Launcher: shared performance capture: {url}");
                     self.notify(lines::shared(&url));
                 }
                 (Job::Share, Err(error)) => {
@@ -1114,7 +1114,7 @@ impl Game<'_> {
                 return;
             };
             if let Err(e) = self.start_profile(None, &options, Trigger::Env) {
-                log::warn!("Horizon: {var}: {e}");
+                log::warn!("Helium Launcher: {var}: {e}");
             }
         }
     }
@@ -1158,9 +1158,9 @@ impl Game<'_> {
                     self.profile.recent = [self.profile.recent[1], Some(stats)];
                 }
                 for path in &saved.deleted {
-                    log::info!("Horizon: removed the oldest capture {}", path.display());
+                    log::info!("Helium Launcher: removed the oldest capture {}", path.display());
                 }
-                log::info!("Horizon: {}", files::saved_line(&saved.path));
+                log::info!("Helium Launcher: {}", files::saved_line(&saved.path));
                 self.profile.last_capture =
                     Some(horizon_client::logging::game_home().join(shown(&saved.path)));
                 if let Some(reply) = reply {
@@ -1186,7 +1186,7 @@ impl Game<'_> {
                 }
             }
             Err(e) => {
-                log::error!("Horizon: could not write the performance capture: {e}");
+                log::error!("Helium Launcher: could not write the performance capture: {e}");
                 if let Some(reply) = reply {
                     let _ = reply.send(reply_text(&Failed {
                         error: e.to_string(),

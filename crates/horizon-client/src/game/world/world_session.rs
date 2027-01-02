@@ -146,7 +146,7 @@ impl Game<'_> {
             {
                 title.show_datapack_failure(folder, true);
             }
-            log::warn!("Horizon: \"{folder}\" is no longer a save; nothing opened");
+            log::warn!("Helium Launcher: \"{folder}\" is no longer a save; nothing opened");
             return Ok(());
         }
         // openWorldLoadLevelData: an existing world whose level data does not read opens
@@ -181,7 +181,7 @@ impl Game<'_> {
                         return Ok(());
                     }
                     for m in &problems {
-                        log::warn!("Horizon: {}", level_mods::describe(m));
+                        log::warn!("Helium Launcher: {}", level_mods::describe(m));
                     }
                 }
             }
@@ -195,7 +195,7 @@ impl Game<'_> {
             let _ = std::fs::remove_dir_all(dir);
             // A world generated without its packs would stay that way: it is not created.
             if let Err(e) = copied {
-                log::warn!("Horizon: data packs for {folder}: {e}");
+                log::warn!("Helium Launcher: data packs for {folder}: {e}");
                 let Some(title) = self.title.as_mut() else {
                     return Err(e.into());
                 };
@@ -209,7 +209,7 @@ impl Game<'_> {
             let game_dir = std::env::current_dir()?;
             let world = game_dir.join("saves").join(folder);
             if let Err(e) = horizon_client::datapack::install_new_world_packs(&game_dir, &world) {
-                log::warn!("Horizon: data packs for {folder}: {e}");
+                log::warn!("Helium Launcher: data packs for {folder}: {e}");
             }
         }
         // IntegratedServer.initServer's line, which other launchers read in `latest.log` to

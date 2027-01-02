@@ -472,7 +472,7 @@ impl Loading {
         // The handoff waits for a frame of the new device.
         self.title_drawn = false;
         self.ui_at = self.gui.is_some().then(Instant::now);
-        log::info!("Horizon: graphics device recovered on the loading screen");
+        log::info!("Helium Launcher: graphics device recovered on the loading screen");
         Ok(())
     }
 
@@ -490,12 +490,12 @@ impl Loading {
         if leave_exclusive(&mut self.settings, std::env::consts::OS) {
             self.settings.save(&Game::options_path());
             self.menu.left_exclusive = true;
-            log::warn!("Horizon: leaving exclusive fullscreen after graphics device loss");
+            log::warn!("Helium Launcher: leaving exclusive fullscreen after graphics device loss");
             // winit asserts that Windows restored the display mode. On this
             // event-loop thread the call is synchronous, even during a reset.
             if let Err(e) = horizon_client::crash::contain(|| old_window.set_fullscreen(None)) {
                 log::warn!(
-                    "Horizon: could not restore the display mode ({e}); opening a new window"
+                    "Helium Launcher: could not restore the display mode ({e}); opening a new window"
                 );
             }
         }
@@ -503,7 +503,7 @@ impl Loading {
         let (preferred, fallback) = recovery_apis(self.device_recoveries, lost, picked)?;
         self.device_recoveries += 1;
         log::warn!(
-            "Horizon: rebuilding the loading screen on {} after graphics device loss",
+            "Helium Launcher: rebuilding the loading screen on {} after graphics device loss",
             preferred.unwrap_or(fallback).name()
         );
         let fresh = self.menu.left_exclusive && !self.settings.fullscreen;
@@ -592,7 +592,7 @@ impl Loading {
         source: horizon_assets::resource_source::ResourceSource,
     ) {
         log::info!(
-            "Horizon: loading the title artwork after {} ms",
+            "Helium Launcher: loading the title artwork after {} ms",
             self.started.elapsed().as_millis()
         );
         let additional = self
@@ -651,7 +651,7 @@ impl Loading {
             }
             // `recover_device` builds it again, with this bundle, on a new device.
             Err(e) if self.renderer.as_ref().is_some_and(Renderer::device_lost) => {
-                log::warn!("Horizon: the title artwork did not load: {e}");
+                log::warn!("Helium Launcher: the title artwork did not load: {e}");
             }
             Err(e) => self.error = Some(e),
         }
@@ -667,7 +667,7 @@ impl Loading {
         };
         let error = error.to_string();
         if !std::mem::replace(&mut self.error_logged, true) {
-            log::error!("Horizon: {error}");
+            log::error!("Helium Launcher: {error}");
             horizon_client::logging::flush();
         }
         crate::entry::failure_shown(&error)
@@ -751,14 +751,14 @@ impl Loading {
                     self.title_drawn = true;
                 }
                 Ok(_) => {}
-                Err(e) => log::warn!("Horizon: loading screen frame failed: {e}"),
+                Err(e) => log::warn!("Helium Launcher: loading screen frame failed: {e}"),
             }
         }
         if !self.shown {
             self.shown = true;
             startup::mark("loading_screen.shown");
             log::info!(
-                "Horizon: loading screen shown after {} ms",
+                "Helium Launcher: loading screen shown after {} ms",
                 self.started.elapsed().as_millis()
             );
         }
@@ -827,7 +827,7 @@ impl Loading {
                     self.lost_backend(&renderer)
                 }
                 Err(e) if previous.as_ref().is_some_and(Renderer::device_lost) => {
-                    log::warn!("Horizon: rebuilding the world renderer: {e}");
+                    log::warn!("Helium Launcher: rebuilding the world renderer: {e}");
                     previous.as_ref().and_then(|old| self.lost_backend(old))
                 }
                 built => return built,
@@ -838,7 +838,7 @@ impl Loading {
             })
         })?;
         log::info!(
-            "Horizon: world renderer ready after {} ms",
+            "Helium Launcher: world renderer ready after {} ms",
             self.started.elapsed().as_millis()
         );
         self.renderer = Some(renderer);
@@ -948,7 +948,7 @@ impl Loading {
             game.settings.save(&Game::options_path())
         });
         log::info!(
-            "Horizon: startup handoff {} ms (renderer {} ms, start_game {} ms)",
+            "Helium Launcher: startup handoff {} ms (renderer {} ms, start_game {} ms)",
             (handoff_at.elapsed() + timing.total).as_millis(),
             timing.renderer.as_millis(),
             game_ms

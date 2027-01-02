@@ -72,9 +72,9 @@ fn bind_entry(
     };
     if let Err(why) = &result {
         if warn {
-            log::warn!("Horizon: the server's {ID}: {transformer}: {why}: left out");
+            log::warn!("Helium Launcher: the server's {ID}: {transformer}: {why}: left out");
         } else {
-            log::error!("Horizon: {ID}: {transformer}: {why}: left out");
+            log::error!("Helium Launcher: {ID}: {transformer}: {why}: left out");
         }
     }
     result.is_ok()
@@ -103,7 +103,7 @@ impl DataMaps {
         values.retain(|transformer, value| {
             let Some(entries) = value.as_array_mut() else {
                 log::error!(
-                    "Horizon: {ID}: {transformer}: expected a list of block transforms: left out"
+                    "Helium Launcher: {ID}: {transformer}: expected a list of block transforms: left out"
                 );
                 return false;
             };
@@ -139,7 +139,7 @@ impl DataMaps {
             let value = horizon_client::scoreboard::tag_to_json(value);
             let Some(entries) = value.as_array() else {
                 log::warn!(
-                    "Horizon: the server's {ID}: {transformer}: expected a list of block transforms: left out"
+                    "Helium Launcher: the server's {ID}: {transformer}: expected a list of block transforms: left out"
                 );
                 continue;
             };

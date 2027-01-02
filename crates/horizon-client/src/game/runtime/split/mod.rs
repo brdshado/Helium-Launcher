@@ -334,7 +334,7 @@ impl<'a> Split<'a> {
                 .ok()
                 .and_then(|k| self.screens.get(k.checked_sub(1)?));
             let Some(name) = monitor.map(|(name, _)| name.clone()) else {
-                log::warn!("Horizon: splitscreen: no monitor {k}");
+                log::warn!("Helium Launcher: splitscreen: no monitor {k}");
                 return;
             };
             let number = (2..=u8::MAX)
@@ -537,7 +537,7 @@ impl<'a> Split<'a> {
                 }
                 Err(e) => {
                     self.restore_given_up_pad(pad);
-                    log::warn!("Horizon: splitscreen: a player could not join: {e}");
+                    log::warn!("Helium Launcher: splitscreen: a player could not join: {e}");
                     self.join_failed(&e);
                 }
             }
@@ -554,7 +554,7 @@ impl<'a> Split<'a> {
                 }
                 Err(e) => {
                     // One player failing doesn't stop the others: P1 keeps playing.
-                    log::warn!("Horizon: splitscreen player couldn't join: {e}");
+                    log::warn!("Helium Launcher: splitscreen player couldn't join: {e}");
                     self.test_players = 0;
                     self.join_failed(&e);
                 }
@@ -716,7 +716,7 @@ impl ApplicationHandler for Split<'_> {
             }
             WindowEvent::CloseRequested => {
                 if let Err(e) = self.close_window(surface) {
-                    log::warn!("Horizon: splitscreen: {e}");
+                    log::warn!("Helium Launcher: splitscreen: {e}");
                 }
             }
             // Players' pads count while any of the windows has focus.
@@ -854,7 +854,7 @@ impl ApplicationHandler for Split<'_> {
             && (!on || self.guests.is_empty())
             && let Err(e) = self.disable(event_loop, on)
         {
-            log::warn!("Horizon: splitscreen could not switch back: {e}");
+            log::warn!("Helium Launcher: splitscreen could not switch back: {e}");
         }
         if self.surfaces.is_empty() {
             self.sync_setup();
@@ -925,7 +925,7 @@ impl ApplicationHandler for Split<'_> {
             drawn[i + 1] = self.guests[i].game.frames != before;
             // A player's game stops the event loop on an error, as P1's does: say why.
             if let Some(e) = &self.guests[i].game.error {
-                log::error!("Horizon: splitscreen: P{}: {e}", self.guests[i].seat);
+                log::error!("Helium Launcher: splitscreen: P{}: {e}", self.guests[i].seat);
             }
             // Choosing its profile, the bumpers move its view (its pad as its game read it: the
             // controller, or `horizon-ctl pad`).
@@ -1041,7 +1041,7 @@ impl Game<'_> {
                 key,
                 horizon_client::held::Source::Keyboard,
             ) {
-                log::warn!("Horizon: splitscreen: releasing input: {e}");
+                log::warn!("Helium Launcher: splitscreen: releasing input: {e}");
             }
         }
         for button in std::mem::take(&mut self.physical_buttons) {

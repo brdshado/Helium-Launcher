@@ -610,7 +610,7 @@ impl Game<'_> {
         {
             self.save.flush().ok();
             if let Err(error) = self.world_writes.flush() {
-                log::warn!("Horizon: an autosave's level.dat did not reach the disk: {error}");
+                log::warn!("Helium Launcher: an autosave's level.dat did not reach the disk: {error}");
             }
             result = self.finish_player_autosaves(true);
         }
@@ -643,7 +643,7 @@ impl Game<'_> {
                             return Ok(false);
                         }
                         log::warn!(
-                            "Horizon: quitting with a screenshot still in flight after \
+                            "Helium Launcher: quitting with a screenshot still in flight after \
                              {SCREENSHOT_EXIT_HOLD:?}; dropping it"
                         );
                     }
@@ -977,7 +977,7 @@ impl Game<'_> {
             }
             // The ticket error comes first: an idle close handles it.
             if partial_error.is_some() {
-                log::warn!("Horizon: the save also failed to read limbo entities: {error}");
+                log::warn!("Helium Launcher: the save also failed to read limbo entities: {error}");
             } else {
                 partial_error = Some(error);
             }

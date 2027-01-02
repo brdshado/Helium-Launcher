@@ -736,7 +736,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                         h(
                             H::HdrLook,
                             None,
-                            "Horizon: light sources and the sun shine past white. Vanilla: just as SDR.",
+                            "Helium Launcher: light sources and the sun shine past white. Vanilla: just as SDR.",
                         ),
                     ],
                 ),

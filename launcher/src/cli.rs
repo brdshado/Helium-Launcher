@@ -2273,15 +2273,15 @@ fn update(check: bool, as_json: bool) -> Result<(), String> {
         return Ok(());
     }
     match &updates.horizon {
-        None => println!("Horizon: up to date."),
-        Some(r) if check => println!("Horizon: {} is available.", r.tag),
+        None => println!("Helium Launcher: up to date."),
+        Some(r) if check => println!("Helium Launcher: {} is available.", r.tag),
         Some(r) => {
             let tag = backend::install_tag(
                 &r.tag,
                 InstallMode::Update,
                 progress(format!("Installing {}", r.tag)),
             )?;
-            println!("Horizon: installed {tag}.");
+            println!("Helium Launcher: installed {tag}.");
         }
     }
     if !check {

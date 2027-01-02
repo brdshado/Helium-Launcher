@@ -776,7 +776,7 @@ impl Game<'_> {
                     continue;
                 }
                 if let Err(e) = self.pad_action(action, false) {
-                    log::warn!("Horizon: releasing controller action {action}: {e}");
+                    log::warn!("Helium Launcher: releasing controller action {action}: {e}");
                 }
             }
         }
@@ -814,7 +814,7 @@ impl Game<'_> {
         down: bool,
     ) {
         if let Err(e) = self.pad_button(event_loop, button, down) {
-            log::warn!("Horizon: controller {}: {e}", button.name());
+            log::warn!("Helium Launcher: controller {}: {e}", button.name());
         }
     }
 
@@ -919,7 +919,7 @@ impl Game<'_> {
         source: Source,
     ) -> Result<()> {
         let Some(route) = gamepad::route(action) else {
-            log::warn!("Horizon: controller action {action} has no handler");
+            log::warn!("Helium Launcher: controller action {action} has no handler");
             return Ok(());
         };
         match route {
@@ -1046,7 +1046,7 @@ impl Game<'_> {
         };
         self.pad.drop_stack = step == gamepad::DropStep::Stack;
         if let Err(e) = self.mapped_key(KeyCode::KeyQ, true, true, KeyCode::KeyQ, Source::Pad) {
-            log::warn!("Horizon: controller drop: {e}");
+            log::warn!("Helium Launcher: controller drop: {e}");
         }
     }
 

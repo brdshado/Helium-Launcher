@@ -491,7 +491,7 @@ impl Game<'_> {
                             sharing.wrong = 0;
                             sharing.notice = None;
                         }
-                        Err(e) => log::warn!("Horizon: no new invite code: {e}"),
+                        Err(e) => log::warn!("Helium Launcher: no new invite code: {e}"),
                     }
                 }
             }

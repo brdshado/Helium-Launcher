@@ -682,7 +682,7 @@ impl NoFit {
         let selected = self.selected.as_deref();
         let build = selected
             .map(sdk_cache::nightly_name)
-            .unwrap_or_else(|| tr("your Horizon version").to_owned());
+            .unwrap_or_else(|| tr("your Helium Launcher version").to_owned());
         let headline = trf(
             "No version of {mod} fits {build}.",
             &[("mod", &self.name), ("build", &build)],

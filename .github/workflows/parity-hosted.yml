@@ -54,7 +54,7 @@ jobs:
   # the run, never runs one.
   spacing:
     name: hosted parity spacing
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: read
@@ -144,7 +144,7 @@ jobs:
     name: hosted parity plan
     needs: spacing
     if: needs.spacing.outputs.go == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       data: ${{ steps.access.outputs.data }}
@@ -350,7 +350,7 @@ jobs:
     name: hosted parity ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.group }})
     needs: plan
     if: needs.plan.outputs.data == 'true' && needs.plan.outputs.shards != '0'
-    runs-on: blacksmith-16vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     # 30-45 min; a cold build 25-40 of it. The rerun of a full run's failures adds a few, its own limit at most.
     timeout-minutes: 135
     strategy:
@@ -878,7 +878,7 @@ jobs:
     name: hosted parity verdict
     needs: [spacing, plan, run]
     if: always()
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       # The shards' results-<shard>.json, with their logs; a failed download is said below.

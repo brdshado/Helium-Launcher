@@ -94,7 +94,7 @@ pub fn load_optifine(root: &ResourceSource, sprites: &mut Sprites) -> Vec<(Strin
         }
         if pairs.len() == MAX - NATIVE {
             log::warn!(
-                "Horizon: more than {} emissive block overlays: {overlay} and later skipped",
+                "Helium Launcher: more than {} emissive block overlays: {overlay} and later skipped",
                 MAX - NATIVE
             );
             break;
@@ -103,7 +103,7 @@ pub fn load_optifine(root: &ResourceSource, sprites: &mut Sprites) -> Vec<(Strin
         let loaded = sprites.try_insert_limited(&overlay, 1 << 20);
         match loaded {
             Ok(_) => pairs.push((base, overlay)),
-            Err(e) => log::warn!("Horizon: emissive overlay {overlay} skipped: {e}"),
+            Err(e) => log::warn!("Helium Launcher: emissive overlay {overlay} skipped: {e}"),
         }
     }
     if !pairs.is_empty() {

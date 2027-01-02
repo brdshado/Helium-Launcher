@@ -141,7 +141,7 @@ fn try_spawn<T: Send + 'static>(
             *slot = Some(result);
         }
     });
-    started.inspect_err(|e| log::warn!("Horizon: could not start a Realms worker: {e}"))?;
+    started.inspect_err(|e| log::warn!("Helium Launcher: could not start a Realms worker: {e}"))?;
     Ok(job)
 }
 

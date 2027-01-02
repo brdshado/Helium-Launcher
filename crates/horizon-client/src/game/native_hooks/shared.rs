@@ -4218,7 +4218,7 @@ impl Game<'_> {
     /// when more than one changed or one is, or was, outside a short.
     pub(super) fn receive_menu_data(&mut self, data: &[u8]) {
         let Ok(values) = horizon_protocol::menu_data::decode(data) else {
-            log::debug!("Horizon: a bad menu data payload");
+            log::debug!("Helium Launcher: a bad menu data payload");
             return;
         };
         let Some(screen) = self.mod_screen.as_mut() else {

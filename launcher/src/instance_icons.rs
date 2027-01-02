@@ -57,9 +57,6 @@ impl Launcher {
         if let Some(loader) = loader.filter(|l| LOADERS.contains(&l.as_str())) {
             return self.loader_logo(&loader, size);
         }
-        if instance.java.is_some() {
-            return self.grass_mark(size);
-        }
         self.icon_image("mark:horizon".into(), size, false, || Some(MARK.to_vec()))
     }
 
@@ -73,22 +70,9 @@ impl Launcher {
         self.helium_mark(size)
     }
 
-    /// Helium Launcher's mark for the Updates card.
+    /// Helium Launcher's app icon mark at `size` points square.
     pub(super) fn helium_mark(&self, size: f32) -> AnyElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .flex_none()
-            .size(px(size))
-            .rounded(px((size * 0.26).round()))
-            .bg(gpui::rgb(0x38BDF8))
-            .text_color(gpui::rgb(0x0B1120))
-            .font_family(horizon_theme::glass::DISPLAY_FONT)
-            .font_weight(FontWeight::BOLD)
-            .text_size(px(size * 0.44))
-            .child("He")
-            .into_any_element()
+        crate::widgets::mark(size, &self.theme).into_any_element()
     }
 
     /// A mod loader's logo by its id (`fabric`, `quilt`, `forge`, `neoforge`): None for another

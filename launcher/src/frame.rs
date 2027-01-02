@@ -153,11 +153,11 @@ impl Launcher {
     /// its loader's or Minecraft's mark; else its initial on its colour (the accent when none was
     /// chosen), as `ColorTile` draws it.
     pub(super) fn glass_instance_icon(&mut self, i: &Instance, size: f32) -> AnyElement {
-        if i.kind == InstanceKind::Default && i.icon.is_none() {
-            return self.horizon_mark(size);
-        }
         if let Some(picture) = self.instance_picture(i, size) {
             return instance_icons::centred(picture, size, self.scale).into_any_element();
+        }
+        if i.kind == InstanceKind::Default && i.icon.is_none() {
+            return self.horizon_mark(size);
         }
         let r = px((size * 0.26).round());
         let mut colour = self.look.accent;

@@ -83,7 +83,7 @@ fn write_template_file(
         Ok(save::Replaced::Durable) => true,
         Ok(save::Replaced::Unsynced(e)) => {
             log::warn!(
-                "Horizon: structure template {name} was saved, but a power cut may still undo it: {}: {e}",
+                "Helium Launcher: structure template {name} was saved, but a power cut may still undo it: {}: {e}",
                 file.display()
             );
             true
@@ -91,7 +91,7 @@ fn write_template_file(
         Ok(save::Replaced::Abandoned) => false,
         Err(e) => {
             log::warn!(
-                "Horizon: structure template {name} was not saved: {}: {e}",
+                "Helium Launcher: structure template {name} was not saved: {}: {e}",
                 file.display()
             );
             false
@@ -590,7 +590,7 @@ impl Game<'_> {
         let template = match TemplateFile::save_ordered(&named, &order) {
             Ok(template) => template,
             Err(e) => {
-                log::warn!("Horizon: structure template {name} was not saved: {e}");
+                log::warn!("Helium Launcher: structure template {name} was not saved: {e}");
                 return false;
             }
         };

@@ -2754,7 +2754,7 @@ fn download_for_owner(
             &mut accounts,
         );
         if let Err(e) = accounts.save_renewed() {
-            log(format!("Horizon: the accounts are not saved: {e}"));
+            log(format!("Helium Launcher: the accounts are not saved: {e}"));
         }
         let verified = matches!(pass, Ok(account::Launch { owner: Some(_), .. }));
         let signed_in = !accounts.accounts.is_empty();
@@ -3460,7 +3460,7 @@ pub fn crash_summary(report: &str) -> Option<String> {
 }
 
 /// The line the game prints when it has drawn its first frame.
-pub const GAME_FIRST_FRAME: &str = "Horizon: first frame";
+pub const GAME_FIRST_FRAME: &str = "Helium Launcher: first frame";
 
 /// A graphics API whose driver can crash natively at the renderer's start, before the game
 /// can catch it.
@@ -3481,7 +3481,7 @@ impl StartCrash {
 }
 
 /// The API a game's output ends in a crash on while its renderer started: the last adapter line
-/// (`Horizon renderer: <GPU> (<backend>, <type>)`) names Vulkan or OpenGL (`Gl`), and no first
+/// (`Helium Launcher renderer: <GPU> (<backend>, <type>)`) names Vulkan or OpenGL (`Gl`), and no first
 /// frame follows. A native crash in a graphics driver leaves no crash report, only those lines
 /// (#746, #18291).
 pub fn renderer_start_crash<S: AsRef<str>>(
@@ -3504,12 +3504,12 @@ pub fn renderer_start_crash<S: AsRef<str>>(
     crashed
 }
 
-/// The backend an adapter line names: `Horizon renderer: <GPU> (<backend>, <type>)`, `<type>`
+/// The backend an adapter line names: `Helium Launcher renderer: <GPU> (<backend>, <type>)`, `<type>`
 /// one of wgpu's device types. The start's step lines can end in a parenthesis too, such as
 /// `device ready; configuring the surface (1280x720 Bgra8Unorm, Fifo)`.
 fn adapter_backend(line: &str) -> Option<&str> {
     const DEVICE_TYPES: [&str; 5] = ["Other", "IntegratedGpu", "DiscreteGpu", "VirtualGpu", "Cpu"];
-    let (_, tail) = line.strip_prefix("Horizon renderer: ")?.rsplit_once(" (")?;
+    let (_, tail) = line.strip_prefix("Helium Launcher renderer: ")?.rsplit_once(" (")?;
     let (backend, kind) = tail.strip_suffix(')')?.split_once(", ")?;
     DEVICE_TYPES.contains(&kind).then_some(backend)
 }
@@ -7889,23 +7889,23 @@ pub fn {f}("
     #[test]
     fn a_crash_after_the_vulkan_adapter_line_and_before_the_first_frame_is_a_start_crash() {
         let start = [
-            "Horizon: resources loaded in 11.3s; 35723 block states, 1658 items, 67 biomes",
-            "Horizon renderer: Intel(R) HD Graphics 530 (Vulkan, IntegratedGpu)",
+            "Helium Launcher: resources loaded in 11.3s; 35723 block states, 1658 items, 67 biomes",
+            "Helium Launcher renderer: Intel(R) HD Graphics 530 (Vulkan, IntegratedGpu)",
         ];
         let vulkan = Some(StartCrash::Vulkan);
         assert_eq!(renderer_start_crash(start), vulkan);
         // Step lines after the adapter, one ending in a parenthesis, keep it a start crash.
         let step = [
             start[1],
-            "Horizon renderer: device ready; configuring the surface (1920x1080 Bgra8Unorm, Fifo)",
-            "Horizon renderer: creating the pipelines",
+            "Helium Launcher renderer: device ready; configuring the surface (1920x1080 Bgra8Unorm, Fifo)",
+            "Helium Launcher renderer: creating the pipelines",
         ];
         assert_eq!(renderer_start_crash(step), vulkan);
         // A crash after the first frame is the game's, not the renderer start's.
-        let later = [start[1], "Horizon: first frame after 812 ms"];
+        let later = [start[1], "Helium Launcher: first frame after 812 ms"];
         assert_eq!(renderer_start_crash(later), None);
         // Already on DirectX 12, or no renderer yet: nothing to switch.
-        let dx12 = ["Horizon renderer: Intel(R) HD Graphics 530 (Dx12, IntegratedGpu)"];
+        let dx12 = ["Helium Launcher renderer: Intel(R) HD Graphics 530 (Dx12, IntegratedGpu)"];
         assert_eq!(renderer_start_crash(dx12), None);
         assert_eq!(renderer_start_crash(&start[..1]), None);
         // Vulkan failed to open and DirectX 12 took over: its line is the last adapter.
@@ -7917,21 +7917,21 @@ pub fn {f}("
     #[test]
     fn a_crash_after_the_opengl_adapter_line_and_before_the_first_frame_is_an_opengl_start_crash() {
         let log = [
-            "Horizon renderer: asking Vulkan for a graphics device",
-            "Horizon renderer: trying DirectX 12 (Vulkan surface: Failed to create surface for any enabled backend: {})",
-            "Horizon renderer: DirectX 12 has no conformant adapter (DirectX 12: only a software adapter (Microsoft Basic Render Driver)); asking again for the ones wgpu hides as non-conformant",
-            "Horizon renderer: trying OpenGL (Vulkan surface: Failed to create surface for any enabled backend: {}; DirectX 12: only a software adapter (Microsoft Basic Render Driver))",
-            "Horizon renderer: Intel(R) HD Graphics (Gl, IntegratedGpu)",
-            "Horizon renderer: requesting the device (driver 4.0.0 - Build 10.18.10.5161) with features [CLEAR_TEXTURE | TIMESTAMP_QUERY] and the adapter's limits (buffers up to 2147483647 bytes)",
-            "Horizon renderer: device ready; configuring the surface (1280x720 Bgra8Unorm, Fifo)",
-            "Horizon renderer: HDR output not offered by this display",
-            "Horizon renderer: creating the pipelines",
+            "Helium Launcher renderer: asking Vulkan for a graphics device",
+            "Helium Launcher renderer: trying DirectX 12 (Vulkan surface: Failed to create surface for any enabled backend: {})",
+            "Helium Launcher renderer: DirectX 12 has no conformant adapter (DirectX 12: only a software adapter (Microsoft Basic Render Driver)); asking again for the ones wgpu hides as non-conformant",
+            "Helium Launcher renderer: trying OpenGL (Vulkan surface: Failed to create surface for any enabled backend: {}; DirectX 12: only a software adapter (Microsoft Basic Render Driver))",
+            "Helium Launcher renderer: Intel(R) HD Graphics (Gl, IntegratedGpu)",
+            "Helium Launcher renderer: requesting the device (driver 4.0.0 - Build 10.18.10.5161) with features [CLEAR_TEXTURE | TIMESTAMP_QUERY] and the adapter's limits (buffers up to 2147483647 bytes)",
+            "Helium Launcher renderer: device ready; configuring the surface (1280x720 Bgra8Unorm, Fifo)",
+            "Helium Launcher renderer: HDR output not offered by this display",
+            "Helium Launcher renderer: creating the pipelines",
         ];
         assert_eq!(renderer_start_crash(log), Some(StartCrash::OpenGl));
-        let framed = [log[4], log[8], "Horizon: first frame after 2310 ms"];
+        let framed = [log[4], log[8], "Helium Launcher: first frame after 2310 ms"];
         assert_eq!(renderer_start_crash(framed), None);
         // Vulkan had a device but OpenGL took over later: OpenGL's crash, not Vulkan's.
-        let vulkan = "Horizon renderer: Intel(R) HD Graphics 4000 (Vulkan, IntegratedGpu)";
+        let vulkan = "Helium Launcher renderer: Intel(R) HD Graphics 4000 (Vulkan, IntegratedGpu)";
         assert_eq!(
             renderer_start_crash([vulkan, log[4], log[8]]),
             Some(StartCrash::OpenGl)
@@ -8072,7 +8072,7 @@ pub fn {f}("
         let file = home.path().join(GRAPHICS_FILE);
         let crash = || {
             start_crash_action_with_env(
-                ["Horizon renderer: GPU (Gl, IntegratedGpu)"],
+                ["Helium Launcher renderer: GPU (Gl, IntegratedGpu)"],
                 "linux",
                 home.path(),
                 home.path(),
@@ -8214,12 +8214,12 @@ pub fn {f}("
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         let gl_log = [
-            "Horizon renderer: Intel(R) HD Graphics 4000 (Gl, IntegratedGpu)",
-            "Horizon renderer: creating the pipelines",
+            "Helium Launcher renderer: Intel(R) HD Graphics 4000 (Gl, IntegratedGpu)",
+            "Helium Launcher renderer: creating the pipelines",
         ];
         let vk_log = [
-            "Horizon renderer: Intel(R) HD Graphics 4000 (Vulkan, IntegratedGpu)",
-            "Horizon renderer: creating the pipelines",
+            "Helium Launcher renderer: Intel(R) HD Graphics 4000 (Vulkan, IntegratedGpu)",
+            "Helium Launcher renderer: creating the pipelines",
         ];
 
         // Manual graphicsApi:opengl keeps the setting and returns Manual guidance.
@@ -11673,7 +11673,7 @@ pub fn {f}("
         let start = std::time::SystemTime::now() - std::time::Duration::from_secs(2);
         assert!(crash_report_in_since(&dir, start).is_none());
         fs::create_dir_all(&dir).unwrap();
-        let report = "---- Horizon Crash Report ----\n// Details below.\n\nTime: 2026-10-14 09:05:07\nDescription: Unexpected error\n\npanicked at src/game.rs:10:5:\nboom\n\t0: horizon_client::game::frame\n";
+        let report = "---- Helium Launcher Crash Report ----\n// Details below.\n\nTime: 2026-10-14 09:05:07\nDescription: Unexpected error\n\npanicked at src/game.rs:10:5:\nboom\n\t0: horizon_client::game::frame\n";
         fs::write(dir.join("crash-2026-10-14_09.05.07-client.txt"), report).unwrap();
         fs::write(dir.join("notes.txt"), "x").unwrap();
         assert_eq!(

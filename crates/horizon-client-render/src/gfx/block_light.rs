@@ -236,7 +236,7 @@ impl BlockLight {
                 Ok(w) => (self.worker, self.failed) = (Some(w), None),
                 Err(e) => {
                     if self.failed.replace(now).is_none() {
-                        log::warn!("Horizon: the block light grid's worker doesn't start: {e}");
+                        log::warn!("Helium Launcher: the block light grid's worker doesn't start: {e}");
                     }
                 }
             }

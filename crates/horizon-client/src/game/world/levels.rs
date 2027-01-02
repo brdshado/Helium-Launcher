@@ -1266,7 +1266,7 @@ impl Game<'_> {
                 continue;
             }
             if self.stopped_by_a_crash() {
-                log::warn!("Horizon: a worker panicked while the world was loading");
+                log::warn!("Helium Launcher: a worker panicked while the world was loading");
                 self.streaming.radius = saved_radius;
                 crashed = true;
                 break;
@@ -1281,11 +1281,11 @@ impl Game<'_> {
 
         while !crashed && !pending.is_empty() {
             if self.stopped_by_a_crash() {
-                log::warn!("Horizon: a worker panicked while the world was loading");
+                log::warn!("Helium Launcher: a worker panicked while the world was loading");
                 break;
             }
             if Instant::now() >= deadline {
-                log::warn!("Horizon: the chunks of the saved tickets did not load");
+                log::warn!("Helium Launcher: the chunks of the saved tickets did not load");
                 break;
             }
             if pending.len() == 1 {
@@ -2005,7 +2005,7 @@ impl Game<'_> {
             && !notes.is_empty()
         {
             log::info!(
-                "Horizon: {wall:.1} ms tick was busy with: {}",
+                "Helium Launcher: {wall:.1} ms tick was busy with: {}",
                 slowest_steps(&notes)
             );
         }
@@ -2504,7 +2504,7 @@ impl Game<'_> {
                     p.not_closing();
                 }
                 if !why.is::<horizon_client::save::StorageFailed>() {
-                    log::warn!("Horizon: closing {} was not saved: {why}", dim.id());
+                    log::warn!("Helium Launcher: closing {} was not saved: {why}", dim.id());
                 }
                 return Err(why);
             }

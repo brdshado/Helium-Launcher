@@ -217,8 +217,57 @@ pub(crate) fn version_tag(tag: &str) -> Div {
         )
 }
 
-/// Helium Launcher's mark: a rounded accent tile with "He".
+const HELIUM_ICON_PNG: &[u8] =
+    include_bytes!("../../packaging/icons/hicolor/256x256/apps/horizon.png");
+const HELIUM_WORDMARK_DARK_PNG: &[u8] = include_bytes!("../../docs/media/brand/wordmark-dark.png");
+const HELIUM_WORDMARK_LIGHT_PNG: &[u8] =
+    include_bytes!("../../docs/media/brand/wordmark-light.png");
+
+fn decode_brand_image(bytes: &[u8]) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    let mut img = image::load_from_memory(bytes).ok()?.to_rgba8();
+    for px in img.pixels_mut() {
+        let [r, g, b, a] = px.0;
+        let pre = |c: u8| (c as u32 * a as u32 / 255) as u8;
+        *px = image::Rgba([pre(b), pre(g), pre(r), a]);
+    }
+    Some(std::sync::Arc::new(gpui::RenderImage::new([
+        image::Frame::new(img),
+    ])))
+}
+
+pub(crate) fn helium_icon_image() -> Option<std::sync::Arc<gpui::RenderImage>> {
+    static ICON: std::sync::OnceLock<Option<std::sync::Arc<gpui::RenderImage>>> =
+        std::sync::OnceLock::new();
+    ICON.get_or_init(|| decode_brand_image(HELIUM_ICON_PNG))
+        .clone()
+}
+
+pub(crate) fn helium_wordmark_image(dark_bg: bool) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    static DARK: std::sync::OnceLock<Option<std::sync::Arc<gpui::RenderImage>>> =
+        std::sync::OnceLock::new();
+    static LIGHT: std::sync::OnceLock<Option<std::sync::Arc<gpui::RenderImage>>> =
+        std::sync::OnceLock::new();
+    if dark_bg {
+        DARK.get_or_init(|| decode_brand_image(HELIUM_WORDMARK_DARK_PNG))
+            .clone()
+    } else {
+        LIGHT
+            .get_or_init(|| decode_brand_image(HELIUM_WORDMARK_LIGHT_PNG))
+            .clone()
+    }
+}
+
+/// Helium Launcher's app icon mark at `size` points square.
 pub(crate) fn mark(size: f32, t: &Theme) -> Div {
+    if let Some(image) = helium_icon_image() {
+        return div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_none()
+            .size(px(size))
+            .child(gpui::img(image).flex_none().size(px(size)));
+    }
     div()
         .flex()
         .items_center()
@@ -232,6 +281,25 @@ pub(crate) fn mark(size: f32, t: &Theme) -> Div {
         .font_weight(FontWeight::BOLD)
         .text_size(px(size * 0.44))
         .child("He")
+}
+
+/// Helium's wordmark (`H` + `HELIUM`) scaled to `height` points, tuned for dark or light surfaces.
+pub(crate) fn wordmark(height: f32, dark_bg: bool, t: &Theme) -> Div {
+    if let Some(image) = helium_wordmark_image(dark_bg) {
+        let width = (height * (906.0 / 212.0)).round();
+        return div()
+            .flex()
+            .items_center()
+            .flex_none()
+            .h(px(height))
+            .child(gpui::img(image).flex_none().w(px(width)).h(px(height)));
+    }
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(mark(height, t))
+        .child("Helium")
 }
 
 /// The last thing the player did was press Tab: focused controls show a ring (a click focuses them

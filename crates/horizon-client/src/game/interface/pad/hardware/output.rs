@@ -265,7 +265,7 @@ impl Game<'_> {
         let describe = |path: &str| {
             if std::env::var_os("HORIZON_CONTROLLER_LOG").is_some() {
                 log::info!(
-                    "Horizon: controller: {} -> {path} (handles {:.2}/{:.2}, triggers {:.2}/{:.2}, strengths {vibration:.2}/{impulse:.2})",
+                    "Helium Launcher: controller: {} -> {path} (handles {:.2}/{:.2}, triggers {:.2}/{:.2}, strengths {vibration:.2}/{impulse:.2})",
                     rumble.name(),
                     pulse.strong,
                     pulse.weak,

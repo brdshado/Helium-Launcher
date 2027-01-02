@@ -380,7 +380,7 @@ fn confirm_to_the_game(uuid: &str, saved: &Saved) {
         return;
     }
     if let Err(e) = prefs::set_confirmed(&backend::game_home(), uuid, me.visible) {
-        eprintln!("Horizon: the cosmetics confirmation is not saved: {e}");
+        eprintln!("Helium Launcher: the cosmetics confirmation is not saved: {e}");
     }
 }
 
@@ -394,7 +394,7 @@ fn tell_the_game(uuid: &str, saved: &Saved, selected: bool) {
     let home = backend::game_home();
     // Whether it owns a cosmetic: the game shows others' to an owner who chose nothing.
     if let Err(e) = prefs::set_owned(&home, uuid, !me.owned.is_empty()) {
-        eprintln!("Horizon: the cosmetics ownership is not saved: {e}");
+        eprintln!("Helium Launcher: the cosmetics ownership is not saved: {e}");
     }
     if saved
         .pending
@@ -411,7 +411,7 @@ fn tell_the_game(uuid: &str, saved: &Saved, selected: bool) {
             ..wish
         };
         if let Err(e) = switches.save(&home) {
-            eprintln!("Horizon: the cosmetics switches are not saved: {e}");
+            eprintln!("Helium Launcher: the cosmetics switches are not saved: {e}");
         }
     }
 }
@@ -454,7 +454,7 @@ fn show_mine(mine: bool) {
     if switches.mine != mine {
         let switches = Prefs { mine, ..switches };
         if let Err(e) = switches.save(&home) {
-            eprintln!("Horizon: the cosmetics switches are not saved: {e}");
+            eprintln!("Helium Launcher: the cosmetics switches are not saved: {e}");
         }
     }
 }
@@ -537,7 +537,7 @@ impl Launcher {
             };
             trip.result = refresh(&service, &account, &mut trip);
             if let Err(e) = trip.saved.save(&dir(), &account.uuid) {
-                eprintln!("Horizon: the outfit is not saved: {e}");
+                eprintln!("Helium Launcher: the outfit is not saved: {e}");
             }
             // The account's own skin may have reached the profile heads' cache meanwhile (its
             // first download runs at start, beside this).
@@ -717,7 +717,7 @@ impl Launcher {
                     }
                 }
                 Err(e) => {
-                    eprintln!("Horizon: the outfit is not saved: {e}");
+                    eprintln!("Helium Launcher: the outfit is not saved: {e}");
                     self.mine_unparked = Some((was.to_owned(), wish));
                 }
             }
@@ -781,7 +781,7 @@ impl Launcher {
         }
         saved.absorb(&std::mem::take(&mut w.meanwhile));
         if let Err(e) = saved.save(&dir(), &w.uuid) {
-            eprintln!("Horizon: the outfit is not saved: {e}");
+            eprintln!("Helium Launcher: the outfit is not saved: {e}");
         }
         // A failed trip can restore a waiting wish the shared switch no longer shows
         // (its background save overwrote the parked wish before the player was
@@ -850,7 +850,7 @@ impl Launcher {
                 ..Prefs::load(&home)
             };
             if let Err(e) = switches.save(&home) {
-                eprintln!("Horizon: the cosmetics switches are not saved: {e}");
+                eprintln!("Helium Launcher: the cosmetics switches are not saved: {e}");
             }
         }
         if w.busy {
@@ -858,7 +858,7 @@ impl Launcher {
         }
         w.saved.change(change);
         if let Err(e) = w.saved.save(&dir(), &w.uuid) {
-            eprintln!("Horizon: the outfit is not saved: {e}");
+            eprintln!("Helium Launcher: the outfit is not saved: {e}");
         }
         if let Some(owner) = owner {
             self.mine_owner = Some(owner);
@@ -913,7 +913,7 @@ impl Launcher {
         let task = cx.background_executor().spawn(async move {
             let result = Service::live().sync(&session, &mut saved);
             if let Err(e) = saved.save(&dir(), &uuid) {
-                eprintln!("Horizon: the outfit is not saved: {e}");
+                eprintln!("Helium Launcher: the outfit is not saved: {e}");
             }
             Trip {
                 uuid,
@@ -955,7 +955,7 @@ impl Launcher {
                 }
             }
             if let Err(e) = saved.save(&dir(), &uuid) {
-                eprintln!("Horizon: the outfit is not saved: {e}");
+                eprintln!("Helium Launcher: the outfit is not saved: {e}");
             }
             let said = match &result {
                 Ok(()) => tr("The Founder Set is yours.").to_string(),
@@ -1801,7 +1801,7 @@ impl Launcher {
             let home = home.clone();
             move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
                 if let Err(e) = prefs.save(&home) {
-                    eprintln!("Horizon: the cosmetics switches are not saved: {e}");
+                    eprintln!("Helium Launcher: the cosmetics switches are not saved: {e}");
                 }
                 cx.refresh_windows();
             }

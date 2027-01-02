@@ -13,8 +13,35 @@ use std::time::{Duration, Instant};
 pub const MARKER: &str = "horizon-device-lost";
 /// Written beside [`FILE`] when [`super::device::arm_search_watchdog`] times out (#19573).
 pub const WATCHDOG_MARKER: &str = "horizon-gpu-watchdog-hung";
+/// Caches the last working hardware backend when `graphicsApi` is `auto` so low-end GPUs
+/// without Vulkan/DX12 do not re-probe failed backends on every launch.
+pub const AUTO_BACKEND_CACHE: &str = "horizon-auto-backend";
 
 static WATCHDOG_DIR: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+
+/// Returns the cached hardware backend for `GraphicsApi::Auto`, if any.
+pub(crate) fn cached_auto_backend() -> Option<GraphicsApi> {
+    let dir = WATCHDOG_DIR.lock().ok()?.clone()?;
+    let text = std::fs::read_to_string(dir.join(AUTO_BACKEND_CACHE)).ok()?;
+    let api = text
+        .lines()
+        .find_map(|line| line.strip_prefix("api:"))
+        .and_then(|v| GraphicsApi::from_name(v.trim()))?;
+    (api != GraphicsApi::Auto).then_some(api)
+}
+
+/// Records the hardware backend that succeeded under `GraphicsApi::Auto`.
+pub(crate) fn record_auto_backend(api: GraphicsApi) {
+    if api == GraphicsApi::Auto {
+        return;
+    }
+    let Ok(guard) = WATCHDOG_DIR.lock() else {
+        return;
+    };
+    if let Some(dir) = guard.as_ref() {
+        let _ = std::fs::write(dir.join(AUTO_BACKEND_CACHE), format!("api:{}\n", api.name()));
+    }
+}
 
 /// Records the settings directory for [`mark_watchdog_hang`] / [`clear_watchdog_hang`].
 pub fn arm_watchdog_dir(dir: &std::path::Path) {
@@ -116,7 +143,7 @@ fn take_watchdog_with_env(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => {
             log::warn!(
-                "Horizon renderer: the last start hung while picking a GPU ({}), but {FILE} can't be read ({e}); graphicsApi is unchanged",
+                "Helium Launcher renderer: the last start hung while picking a GPU ({}), but {FILE} can't be read ({e}); graphicsApi is unchanged",
                 hung.name()
             );
             return None;
@@ -129,7 +156,7 @@ fn take_watchdog_with_env(
         return None;
     }
     log::warn!(
-        "Horizon renderer: the last start hung while picking a GPU with {}; holding graphics backend at {} for this driver",
+        "Helium Launcher renderer: the last start hung while picking a GPU with {}; holding graphics backend at {} for this driver",
         hung.name(),
         next.name()
     );
@@ -216,7 +243,7 @@ fn consume(dir: &std::path::Path, g: &mut Graphics, auto: bool) -> Proof {
     };
     if loss.hdr || repeat {
         log::warn!(
-            "Horizon renderer: applying recovery settings after device loss on {}",
+            "Helium Launcher renderer: applying recovery settings after device loss on {}",
             loss.driver
         );
         // Keep a marker we could not persist, including when load returned defaults for
@@ -225,7 +252,7 @@ fn consume(dir: &std::path::Path, g: &mut Graphics, auto: bool) -> Proof {
             .is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)
             || g.try_save(dir).is_err()
         {
-            log::warn!("Horizon renderer: could not save recovery settings, keeping the marker");
+            log::warn!("Helium Launcher renderer: could not save recovery settings, keeping the marker");
             return proof;
         }
     }

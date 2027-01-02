@@ -344,26 +344,16 @@ impl Launcher {
             .cloned()
     }
 
-    /// The mark an instance shows when nothing is chosen: Horizon's, the grass block, its
-    /// loader's logo.
+    /// The mark an instance shows when nothing is chosen: Helium's mark for Helium/Vanilla
+    /// instances until the user picks another icon, or the mod loader's logo.
     fn auto_mark(&mut self, kind: NewKind, loader: Loader, size: f32) -> AnyElement {
         let mark = match kind {
-            NewKind::Horizon => return self.horizon_mark(size),
-            NewKind::Vanilla => self.grass_mark(size),
+            NewKind::Horizon | NewKind::Vanilla => return self.horizon_mark(size),
             NewKind::Modded => self.loader_logo(loader.id(), size),
         };
         match mark {
-            Some(image) if kind == NewKind::Vanilla => {
-                instance_icons::centred(image, size, self.scale).into_any_element()
-            }
             Some(image) => tile_image(image, size),
-            None => {
-                let name = match kind {
-                    NewKind::Vanilla => "Vanilla",
-                    _ => loader.name(),
-                };
-                letter_tile(white(fill::BUTTON), name, size).into_any_element()
-            }
+            None => letter_tile(white(fill::BUTTON), loader.name(), size).into_any_element(),
         }
     }
 

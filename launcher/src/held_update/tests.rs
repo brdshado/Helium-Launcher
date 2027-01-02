@@ -1139,7 +1139,7 @@ fn only_a_single_named_package_failure_automatically_retries() {
         }],
     )
     .unwrap_err();
-    let log = format!("Horizon: {error}")
+    let log = format!("Helium Launcher: {error}")
         .lines()
         .map(str::to_owned)
         .collect();
@@ -1149,7 +1149,7 @@ fn only_a_single_named_package_failure_automatically_retries() {
             .automatic()
     );
     let retry = |lines: &[&str]| {
-        let log = std::iter::once("Horizon: Compiled native mods cannot be loaded:")
+        let log = std::iter::once("Helium Launcher: Compiled native mods cannot be loaded:")
             .chain(lines.iter().copied())
             .map(str::to_owned)
             .collect();

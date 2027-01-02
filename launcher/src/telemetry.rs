@@ -56,8 +56,8 @@ pub const NEVER: &str = "Never sent: your account name or UUID, world names, ser
 /// first-run welcome and question, in Settings, and once on the Play page to players who
 /// answered before it existed.
 pub const PING_NAME: &str = "\"I'm playing\" ping";
-pub const PING_SUMMARY: &str = "Tells Horizon, anonymously, that you're playing, so the launcher can show how many people play right now.";
-pub const PING: &str = "While you play, the game sends an anonymous \"I'm playing\" ping once a minute, so the launcher can show how many people play Horizon right now. It holds: a random number made when the game starts and forgotten when it closes, the Horizon version, your OS (Linux, macOS or Windows), and whether you have a world open to LAN or friends. It doesn't hold: your account, your install ID, world or server names, or anything you do in the game, and the server doesn't keep your IP address. It is on unless you turn it off.";
+pub const PING_SUMMARY: &str = "Tells Helium Launcher, anonymously, that you're playing, so the launcher can show how many people play right now.";
+pub const PING: &str = "While you play, the game sends an anonymous \"I'm playing\" ping once a minute, so the launcher can show how many people play Helium Launcher right now. It holds: a random number made when the game starts and forgotten when it closes, the Helium Launcher version, your OS (Linux, macOS or Windows), and whether you have a world open to LAN or friends. It doesn't hold: your account, your install ID, world or server names, or anything you do in the game, and the server doesn't keep your IP address. It is on unless you turn it off.";
 
 /// The game sends the [`PING`] unless the player turned it off (`Settings::ping_off`).
 pub fn ping_only_if_allowed(cmd: &mut std::process::Command, allowed: bool) {
@@ -501,8 +501,8 @@ const ADDRESS_LINES: [(&str, &str); 10] = [
     // game logs `<server>` there itself; older games logged what was typed.
     ("Invalid server address: ", ""),
     // A resource-pack URL can carry access credentials, and the HTTP error can repeat the URL.
-    ("Horizon: failed to download ", ""),
-    ("Horizon: failed to log download of ", ""),
+    ("Helium Launcher: failed to download ", ""),
+    ("Helium Launcher: failed to log download of ", ""),
     // The structured field written in a crash report's System Details.
     ("\tServer: ", ""),
     // The older-server adaptation's status ping names the typed address on failure.

@@ -2138,7 +2138,7 @@ impl HudAtlas {
         })?;
         let places: HashSet<&(u32, u32)> = placements.iter().collect();
         log::info!(
-            "Horizon: HUD atlas packing: {} images in {} places ({} repeats share one)",
+            "Helium Launcher: HUD atlas packing: {} images in {} places ({} repeats share one)",
             images.len(),
             places.len(),
             images.len() - places.len()

@@ -1280,7 +1280,7 @@ impl Game<'_> {
                     game.command_failure(Text::translate("commands.perf.reportFailed", &[]))
                 }
                 Err(PerfReportError::Write(e)) => {
-                    log::error!("Horizon: could not save the perf report: {e}");
+                    log::error!("Helium Launcher: could not save the perf report: {e}");
                 }
             }
         });
@@ -1526,7 +1526,7 @@ impl Game<'_> {
         match index {
             Some(i) => Some(DialogHolder::Registry(i as i32)),
             None => {
-                log::warn!("Horizon: no dialog {id} in the registry");
+                log::warn!("Helium Launcher: no dialog {id} in the registry");
                 None
             }
         }

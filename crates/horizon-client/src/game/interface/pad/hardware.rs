@@ -189,7 +189,7 @@ fn open_reader() -> Option<gilrs::Gilrs> {
             None
         }
         Err(e) => {
-            log::warn!("Horizon: controllers are unavailable: {e}");
+            log::warn!("Helium Launcher: controllers are unavailable: {e}");
             None
         }
     }

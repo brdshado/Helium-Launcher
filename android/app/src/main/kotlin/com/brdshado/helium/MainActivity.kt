@@ -1,11 +1,18 @@
 package com.brdshado.helium
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +116,18 @@ private fun HeliumAndroidScreen() {
     var progress by remember { mutableStateOf<InstallProgress?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var logDialogText by remember { mutableStateOf<String?>(null) }
+    var crashReport by remember { mutableStateOf<CrashReportInfo?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                crashReport = ResourceInstaller.detectUnseenCrash(context.filesDir)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun savePrefs() {
         prefs.edit()
@@ -144,6 +163,7 @@ private fun HeliumAndroidScreen() {
                         lowSpec,
                         pregen,
                     )
+                    ResourceInstaller.markGameLaunch(context.filesDir)
                     context.startActivity(Intent(context, HeliumGameActivity::class.java))
                 } catch (err: Throwable) {
                     errorText = err.message ?: "Failed to install 26.4.1 resources."
@@ -161,6 +181,7 @@ private fun HeliumAndroidScreen() {
                 lowSpec,
                 pregen,
             )
+            ResourceInstaller.markGameLaunch(context.filesDir)
             context.startActivity(Intent(context, HeliumGameActivity::class.java))
         }
     }
@@ -409,23 +430,83 @@ private fun HeliumAndroidScreen() {
         }
     }
 
+    if (crashReport != null) {
+        val activeCrash = crashReport!!
+        AlertDialog(
+            onDismissRequest = {
+                ResourceInstaller.acknowledgeCrash(context.filesDir, activeCrash.marker)
+                crashReport = null
+            },
+            containerColor = ObsidianCard,
+            title = { Text("Game Crash Detected", color = HeliumError, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = activeCrash.summary,
+                        color = HeliumInk,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = activeCrash.fullDiagnostics,
+                        color = HeliumMuted,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .height(220.dp)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { copyLogs(context, activeCrash.fullDiagnostics) }) {
+                        Text("Copy Logs", color = HeliumCyan)
+                    }
+                    TextButton(onClick = { shareLogs(context, activeCrash.fullDiagnostics) }) {
+                        Text("Share Logs", color = HeliumGreen)
+                    }
+                    TextButton(
+                        onClick = {
+                            ResourceInstaller.acknowledgeCrash(context.filesDir, activeCrash.marker)
+                            crashReport = null
+                        },
+                    ) {
+                        Text("Dismiss", color = HeliumInk)
+                    }
+                }
+            },
+        )
+    }
+
     if (logDialogText != null) {
+        val activeLog = logDialogText ?: ""
         AlertDialog(
             onDismissRequest = { logDialogText = null },
             containerColor = ObsidianCard,
             title = { Text("Latest Game Log", color = HeliumInk) },
             text = {
                 Text(
-                    text = logDialogText ?: "",
+                    text = activeLog,
                     color = HeliumMuted,
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .height(240.dp)
+                        .verticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = {
-                TextButton(onClick = { logDialogText = null }) {
-                    Text("Close", color = HeliumCyan)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { copyLogs(context, activeLog) }) {
+                        Text("Copy Logs", color = HeliumCyan)
+                    }
+                    TextButton(onClick = { shareLogs(context, activeLog) }) {
+                        Text("Share Logs", color = HeliumGreen)
+                    }
+                    TextButton(onClick = { logDialogText = null }) {
+                        Text("Close", color = HeliumInk)
+                    }
                 }
             },
         )
@@ -501,4 +582,19 @@ private fun obsidianFieldColors() = OutlinedTextFieldDefaults.colors(
 
 private fun openUrl(context: Context, url: String) {
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+}
+
+private fun copyLogs(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("Helium Launcher Logs", text))
+    Toast.makeText(context, "Logs copied to clipboard", Toast.LENGTH_SHORT).show()
+}
+
+private fun shareLogs(context: Context, text: String) {
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Helium Launcher Crash & Game Logs")
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(shareIntent, "Share Helium Launcher Logs"))
 }

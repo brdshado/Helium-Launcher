@@ -261,7 +261,7 @@ impl Mixer {
         };
         if lost > self.lost {
             if lost == Some(Lost::Stream) {
-                log::warn!("Horizon: the audio stream stopped; opening it again");
+                log::warn!("Helium Launcher: the audio stream stopped; opening it again");
             }
             self.lost = lost;
         }
@@ -2119,7 +2119,7 @@ fn advance_inaudible(
 fn prepare_audio_thread() {
     #[cfg(target_os = "linux")]
     if let Err(e) = horizon_threads::isolate_audio_thread() {
-        log::warn!("Horizon: could not isolate audio thread scheduling: {e}");
+        log::warn!("Helium Launcher: could not isolate audio thread scheduling: {e}");
     }
 }
 
@@ -2138,7 +2138,7 @@ pub fn play_once(
 ) {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     if let Some(why) = output_disabled(|k| std::env::var_os(k)) {
-        log::info!("Horizon: boot sound skipped, {why}");
+        log::info!("Helium Launcher: boot sound skipped, {why}");
         return;
     }
     std::thread::spawn(move || {
@@ -2146,7 +2146,7 @@ pub fn play_once(
         let Some((samples, rate, channels)) =
             decode(&source, path, DecodeLimits::STATIC, &Mutex::default())
         else {
-            log::info!("Horizon: boot sound skipped, {path} is not prepared yet");
+            log::info!("Helium Launcher: boot sound skipped, {path} is not prepared yet");
             return;
         };
         prepare_audio_thread();
@@ -2199,7 +2199,7 @@ pub fn play_once(
                         *out = T::from_sample(*s);
                     }
                 },
-                |e| log::warn!("Horizon: boot sound stream error: {e}"),
+                |e| log::warn!("Helium Launcher: boot sound stream error: {e}"),
                 None,
             )
         }
@@ -2215,7 +2215,7 @@ pub fn play_once(
             F::U32 => open::<u32>(&device, &stream_config, fill),
             F::U8 => open::<u8>(&device, &stream_config, fill),
             other => {
-                log::info!("Horizon: boot sound skipped, sample format {other}");
+                log::info!("Helium Launcher: boot sound skipped, sample format {other}");
                 return;
             }
         };
@@ -2327,7 +2327,7 @@ fn open_format<T, I: Iterator<Item = cpal::SupportedStreamConfigRange>>(
             && let Some(config) = compatible.iter().find(|c| c.sample_format() == format)
         {
             log::info!(
-                "Horizon: audio output refused {} at {} Hz, {} channels; trying {format}",
+                "Helium Launcher: audio output refused {} at {} Hz, {} channels; trying {format}",
                 default.sample_format(),
                 default.sample_rate().0,
                 default.channels()
@@ -2364,7 +2364,7 @@ fn open_config(
     let short = audio_stream_config(&config, steps);
     if steps > 0 {
         log::info!(
-            "Horizon: audio buffer {:?} (the stream stopped on underruns)",
+            "Helium Launcher: audio buffer {:?} (the stream stopped on underruns)",
             short.buffer_size
         );
     }
@@ -2372,7 +2372,7 @@ fn open_config(
         Ok(stream) => stream,
         // A device that refuses the short fixed buffer still plays with cpal's default one.
         Err(e) if short != config.config() => {
-            log::info!("Horizon: audio output refused a short buffer ({e}); using the default");
+            log::info!("Helium Launcher: audio output refused a short buffer ({e}); using the default");
             build(&config.config())?
         }
         Err(e) => return Err(e),
@@ -2390,7 +2390,7 @@ fn open_config(
     };
     let output = &stream.output;
     log::info!(
-        "Horizon: audio output {} ({} Hz, {} channels, {})",
+        "Helium Launcher: audio output {} ({} Hz, {} channels, {})",
         output.device_name,
         output.sample_rate,
         output.channels,
@@ -2563,7 +2563,7 @@ fn build_stream<T: cpal::SizedSample + cpal::FromSample<f32>>(
             }
         },
         move |e| {
-            log::warn!("Horizon: audio stream error: {e}");
+            log::warn!("Helium Launcher: audio stream error: {e}");
             if let Ok(mut m) = on_error.lock() {
                 let gone = matches!(e, cpal::StreamError::DeviceNotAvailable);
                 if m.stream_token
@@ -2596,7 +2596,7 @@ pub fn output_devices() -> Vec<String> {
         {
             Ok(worker) => worker.join().unwrap_or_default(),
             Err(e) => {
-                log::warn!("Horizon: could not list audio devices: {e}");
+                log::warn!("Helium Launcher: could not list audio devices: {e}");
                 Vec::new()
             }
         }
@@ -2690,7 +2690,7 @@ impl Audio {
         if output && registry.is_empty() {
             // The game then plays nothing on a working output (#1035, #1076).
             log::warn!(
-                "Horizon: no sounds in the active resources; prepare the game again in the \
+                "Helium Launcher: no sounds in the active resources; prepare the game again in the \
                  launcher (or run horizon-prepare sounds)"
             );
         }
@@ -2708,7 +2708,7 @@ impl Audio {
             Ok(v) => (Some(v), true),
             Err(e) => {
                 if output {
-                    log::warn!("Horizon: no sound: {e}");
+                    log::warn!("Helium Launcher: no sound: {e}");
                 }
                 (None, false)
             }
@@ -2856,7 +2856,7 @@ impl Audio {
             }
             let reason = errors.last().map_or(target, String::as_str);
             log::warn!(
-                "Horizon: preferred audio output unavailable ({reason}); trying the default"
+                "Helium Launcher: preferred audio output unavailable ({reason}); trying the default"
             );
         }
         // Try the default before enumerating alternatives: ALSA probes every PCM.
@@ -2865,11 +2865,11 @@ impl Audio {
                 return Ok(stream);
             }
             log::warn!(
-                "Horizon: default audio output failed ({}); trying other devices",
+                "Helium Launcher: default audio output failed ({}); trying other devices",
                 errors.join("; ")
             );
         } else {
-            log::warn!("Horizon: no default audio output; trying other devices");
+            log::warn!("Helium Launcher: no default audio output; trying other devices");
         }
         for device in host.output_devices().into_iter().flatten() {
             if let Some(stream) = attempt(OutputAttempt::Alternative, &device, &mut errors) {
@@ -3061,7 +3061,7 @@ impl Audio {
     /// Records that the current output device was lost and refreshes the seen device lists.
     #[cfg(feature = "audio")]
     fn note_lost_device(&mut self) {
-        log::info!("Horizon: audio device was lost");
+        log::info!("Helium Launcher: audio device was lost");
         self.device_probe = None;
         self.default_seen = default_output_name();
         self.cards_seen = card_fingerprint();
@@ -3123,7 +3123,7 @@ impl Audio {
             });
         match started {
             Ok(_) => self.device_probe = Some(pending),
-            Err(e) => log::warn!("Horizon: could not look at the audio devices: {e}"),
+            Err(e) => log::warn!("Helium Launcher: could not look at the audio devices: {e}"),
         }
         false
     }
@@ -3152,13 +3152,13 @@ impl Audio {
         if wanted.is_empty() {
             let changed = default.as_deref().is_some_and(|d| d != current);
             if changed {
-                log::info!("Horizon: system default audio device has changed");
+                log::info!("Helium Launcher: system default audio device has changed");
             }
             return changed;
         }
         let changed = current != wanted && available;
         if changed {
-            log::info!("Horizon: preferred audio device has become available");
+            log::info!("Helium Launcher: preferred audio device has become available");
         }
         changed
     }
@@ -3182,7 +3182,7 @@ impl Audio {
         match self.set_device(&device) {
             Ok(()) => {
                 if retrying {
-                    log::info!("Horizon: the audio output is back");
+                    log::info!("Helium Launcher: the audio output is back");
                 }
                 self.reopen = Reopen::default();
                 self.mod_streams
@@ -3192,7 +3192,7 @@ impl Audio {
                 true
             }
             Err(e) if self.reopen.failed(retrying) => {
-                log::warn!("Horizon: could not reopen the audio output ({e}); trying again soon");
+                log::warn!("Helium Launcher: could not reopen the audio output ({e}); trying again soon");
                 self.mod_streams
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
@@ -3202,7 +3202,7 @@ impl Audio {
                 false
             }
             Err(e) => {
-                log::warn!("Horizon: could not reopen the audio output ({e}); it stays off");
+                log::warn!("Helium Launcher: could not reopen the audio output ({e}); it stays off");
                 self.mod_streams
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())

@@ -195,7 +195,7 @@ impl Game<'_> {
             Ok(()) => {
                 files.filed.insert(key);
             }
-            Err(e) => log::warn!("Horizon: {} is not saved: {e}", file.display()),
+            Err(e) => log::warn!("Helium Launcher: {} is not saved: {e}", file.display()),
         }
     }
 
