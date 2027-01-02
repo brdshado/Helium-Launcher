@@ -36,6 +36,21 @@ fn is_official_dir(path: &Path) -> bool {
         .is_some_and(|n| n == ".minecraft" || n == "minecraft")
 }
 
+fn rules_allowed(entry: &Value, os: &str) -> bool {
+    let Some(rules) = entry["rules"].as_array() else {
+        return true;
+    };
+    let mut allowed = false;
+    for rule in rules {
+        let matches = rule["os"]["name"].as_str().is_none_or(|name| name == os)
+            && rule["features"].is_null();
+        if matches {
+            allowed = rule["action"].as_str() == Some("allow");
+        }
+    }
+    allowed
+}
+
 fn os_name() -> &'static str {
     match sources::Os::current() {
         sources::Os::Linux => "linux",
@@ -79,7 +94,7 @@ pub fn evaluate_candidate(
     if let Some(libraries) = manifest["libraries"].as_array() {
         for lib in libraries
             .iter()
-            .filter(|l| sources::mojang_source::rules_allowed(l, os))
+            .filter(|l| rules_allowed(l, os))
         {
             if cancel.load(Ordering::Acquire) {
                 return None;

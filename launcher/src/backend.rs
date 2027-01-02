@@ -1508,12 +1508,7 @@ fn install_pin(
     if is_semver_v_tag(tag) {
         let primary = asset.ok_or_else(no_build)?;
         let pinned = github_game_pinned(tag, primary, fallback)?;
-        return install_as(
-            tag,
-            &pinned,
-            selected_game_architecture(&settings),
-            progress,
-        );
+        return Ok((pinned, selected_game_architecture(&settings)));
     }
     let snapshot = crate::dist::snapshot()?;
     let (listed, releases) = (
@@ -2979,13 +2974,18 @@ pub fn java_game(
 fn download_for(
     pins: &sources::Pins,
     dir: &Path,
-    _fetch: sources::Fetch,
+    fetch: sources::Fetch,
     cancel: &AtomicBool,
     log: &dyn Fn(String),
 ) -> Result<(), String> {
     let v = &pins.version;
-    sources::Source::provision(v, dir, cancel, log)
-        .map_err(|e| format!("\n  • Horizon tried to download {v} from Mojang, but: {e}"))
+    let os = match sources::Os::current() {
+        sources::Os::Linux => "linux",
+        sources::Os::MacOs => "osx",
+        sources::Os::Windows => "windows",
+    };
+    mojang::download_http(pins, dir, os, mojang::JOBS, fetch, cancel, log)
+        .map_err(|e| format!("\n  • Helium Launcher tried to download {v} from Mojang, but: {e}"))
 }
 
 #[cfg(not(feature = "offline"))]
@@ -3315,7 +3315,7 @@ fn preparer(
         let bytes = if bundled_manifest.is_file() {
             fs::read(&bundled_manifest)
                 .ok()
-                .filter(|b| sources::manifest_matches_pin(&pins, b))
+                .filter(|b| pins.manifests.contains(&sources::sha1_hex(b)))
         } else {
             None
         };
@@ -3327,8 +3327,11 @@ fn preparer(
             .join(".local/minecraft")
             .join(&version)
             .join("manifest.json");
-        let bytes = if sources::manifest_matches_pin(&pins, &bytes) {
-            if !sources::manifest_matches_pin(&pins, &fs::read(&canonical).unwrap_or_default()) {
+        let bytes = if pins.manifests.contains(&sources::sha1_hex(&bytes)) {
+            if !pins
+                .manifests
+                .contains(&sources::sha1_hex(&fs::read(&canonical).unwrap_or_default()))
+            {
                 let _ = sources::write_file(&canonical, &bytes);
             }
             bytes
